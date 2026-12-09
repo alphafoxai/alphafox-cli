@@ -1,7 +1,7 @@
 ---
 name: alphafox-account
 description: Account, wallet, and subscription read paths.
-version: 0.3.26
+version: 0.3.27
 ---
 
 # Account / wallet

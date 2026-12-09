@@ -20,7 +20,7 @@
     "sharedContractRef": "exchangeConnectionsResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -262,7 +262,7 @@
     "sharedContractRef": "WhoamiResponse",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -370,7 +370,7 @@
     "sharedContractRef": "MetaResponse",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -490,7 +490,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -578,7 +578,7 @@
     "sharedContractRef": "tradersResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -751,7 +751,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -841,7 +841,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -925,7 +925,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1014,7 +1014,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1108,7 +1108,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1205,7 +1205,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1293,7 +1293,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1382,7 +1382,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1480,7 +1480,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1577,7 +1577,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1665,7 +1665,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1753,7 +1753,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1841,7 +1841,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -1926,7 +1926,7 @@
     "sharedContractRef": "OpenApiDocument",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2026,7 +2026,7 @@
     "sharedContractRef": "CapabilityManifest",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2135,7 +2135,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2228,7 +2228,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2325,7 +2325,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2413,7 +2413,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2502,7 +2502,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2595,7 +2595,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2683,7 +2683,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2771,7 +2771,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2860,7 +2860,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -2954,7 +2954,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3051,7 +3051,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3139,7 +3139,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3228,7 +3228,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3322,7 +3322,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3419,7 +3419,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3507,7 +3507,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3596,7 +3596,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3690,7 +3690,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3787,7 +3787,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3875,7 +3875,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -3964,7 +3964,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4058,7 +4058,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4155,7 +4155,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4243,7 +4243,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4332,7 +4332,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4425,7 +4425,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4523,7 +4523,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4622,7 +4622,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4719,7 +4719,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4817,7 +4817,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -4916,7 +4916,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5019,7 +5019,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5116,7 +5116,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5214,7 +5214,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5311,7 +5311,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5399,7 +5399,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5488,7 +5488,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5586,7 +5586,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5680,7 +5680,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -5778,7 +5778,7 @@
     "sharedContractRef": "createExchangeConnectionRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6114,7 +6114,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6211,7 +6211,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6299,7 +6299,7 @@
     "sharedContractRef": "liveConnectionEquitiesResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6437,7 +6437,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6534,7 +6534,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6631,7 +6631,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6719,7 +6719,7 @@
     "sharedContractRef": "testExchangeConnectionRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6890,7 +6890,7 @@
     "sharedContractRef": "suggestedWhitelistIpResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -6989,7 +6989,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -7077,7 +7077,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -7165,7 +7165,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -7253,7 +7253,7 @@
     "sharedContractRef": "hlAnalyticsWalletEquityResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -8417,7 +8417,7 @@
     "sharedContractRef": "hlAnalyticsWalletLedgerResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -9121,7 +9121,7 @@
     "sharedContractRef": "hlAnalyticsWalletPositionsResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -9729,7 +9729,7 @@
     "sharedContractRef": "hlAnalyticsWalletSummaryResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -10448,7 +10448,7 @@
     "sharedContractRef": "hlAnalyticsWalletLiveResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -10938,7 +10938,7 @@
     "sharedContractRef": "hlAnalyticsWalletLiveOrdersResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -11149,7 +11149,7 @@
     "sharedContractRef": "hlAnalyticsWalletLiveRecentResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -11630,6 +11630,363 @@
       }
     }
   },
+  "hl_wallet.fills.get": {
+    "operationId": "hl_wallet.fills.get",
+    "method": "GET",
+    "path": "/api/v1/hl-wallet/fills",
+    "role": "user",
+    "risk": "read",
+    "auth": "bearer",
+    "scopes": [
+      "openid",
+      "profile",
+      "hl-wallet:read"
+    ],
+    "idempotent": true,
+    "pagination": true,
+    "stream": false,
+    "file": false,
+    "contractStatus": "shared",
+    "webZodContract": "",
+    "sharedContractRef": "hlAnalyticsFillsResponseSchema",
+    "compatibility": {
+      "contractVersion": "2026-08-31",
+      "registryVersion": "5.1.0",
+      "minCliVersion": "0.0.0",
+      "maxCliVersion": "0.99.99",
+      "openapi": "3.1.0"
+    },
+    "request": {
+      "contentType": null,
+      "path": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {},
+        "required": []
+      },
+      "query": {
+        "title": "JsonObject",
+        "type": "object",
+        "additionalProperties": true
+      },
+      "body": null,
+      "pathParamNames": []
+    },
+    "response": {
+      "contentType": "application/json",
+      "success": {
+        "title": "hlAnalyticsFillsResponseSchema",
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "partial"
+            ]
+          },
+          "coverage": {
+            "type": "object",
+            "properties": {
+              "generated_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "stale": {
+                "type": "boolean"
+              },
+              "complete": {
+                "type": "boolean"
+              },
+              "applied": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "partial": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "provisional": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "error": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "review": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "waiting": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              }
+            },
+            "required": [
+              "generated_at",
+              "stale",
+              "complete",
+              "applied",
+              "partial",
+              "provisional",
+              "missing",
+              "error",
+              "review",
+              "waiting"
+            ],
+            "additionalProperties": false
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "day": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "source": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "source_object": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "row_index": {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                "address": {
+                  "type": "string",
+                  "pattern": "^0x[0-9a-f]{40}$"
+                },
+                "coin": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "dex": {
+                  "type": "string"
+                },
+                "asset_class": {
+                  "type": "string"
+                },
+                "base_symbol": {
+                  "type": "string"
+                },
+                "quote_symbol": {
+                  "type": "string"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": [
+                    "buy",
+                    "sell"
+                  ]
+                },
+                "direction": {
+                  "type": "string"
+                },
+                "event_time": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "price": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "size": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "start_position": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "realized_pnl": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "fee": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "fee_token": {
+                  "type": "string"
+                },
+                "crossed": {
+                  "type": "boolean"
+                },
+                "tx_hash": {
+                  "type": "string"
+                },
+                "order_id": {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                "trade_id": {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                "client_order_id": {
+                  "type": "string"
+                },
+                "builder": {
+                  "type": "string"
+                },
+                "builder_fee": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "deployer_fee": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "priority_gas": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "twap_id": {
+                  "type": "string",
+                  "pattern": "^\\d+$"
+                },
+                "is_liquidation": {
+                  "type": "boolean"
+                },
+                "liquidation_mark_px": {
+                  "type": "string",
+                  "pattern": "^-?\\d+(?:\\.\\d+)?$"
+                },
+                "liquidation_method": {
+                  "type": "string"
+                },
+                "extras": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "day",
+                "source",
+                "source_object",
+                "row_index",
+                "address",
+                "coin",
+                "side",
+                "event_time",
+                "price",
+                "size"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "page": {
+            "type": "object",
+            "properties": {
+              "limit": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              },
+              "has_more": {
+                "type": "boolean"
+              },
+              "next_cursor": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "limit",
+              "has_more",
+              "next_cursor"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "status",
+          "coverage",
+          "data",
+          "page"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "error": {
+      "contentType": "application/problem+json",
+      "schema": {
+        "$id": "https://alphafox.app/schemas/problem-details.json",
+        "title": "ProblemDetails",
+        "type": "object",
+        "additionalProperties": true,
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "requestId"
+        ],
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
   "lite.catalog_config.get": {
     "operationId": "lite.catalog_config.get",
     "method": "GET",
@@ -11651,7 +12008,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -11739,7 +12096,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -11827,7 +12184,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -11915,7 +12272,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12003,7 +12360,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12091,7 +12448,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12179,7 +12536,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12276,7 +12633,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12373,7 +12730,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12471,7 +12828,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12569,7 +12926,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12667,7 +13024,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12755,7 +13112,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12843,7 +13200,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -12931,7 +13288,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13019,7 +13376,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13107,7 +13464,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13195,7 +13552,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13283,7 +13640,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13371,7 +13728,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13459,7 +13816,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13556,7 +13913,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13644,7 +14001,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13732,7 +14089,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13820,7 +14177,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -13917,7 +14274,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14015,7 +14372,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14109,7 +14466,7 @@
     "sharedContractRef": "upsertNotificationChannelRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14308,7 +14665,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14406,7 +14763,7 @@
     "sharedContractRef": "updateNotificationChannelEnabledRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14577,7 +14934,7 @@
     "sharedContractRef": "notificationChannelsResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14742,7 +15099,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14845,7 +15202,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -14942,7 +15299,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15030,7 +15387,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15119,7 +15476,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15207,7 +15564,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15296,7 +15653,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15385,7 +15742,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15469,7 +15826,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15557,7 +15914,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15645,7 +16002,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15742,7 +16099,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15830,7 +16187,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -15918,7 +16275,7 @@
     "sharedContractRef": "managedWalletDepositBonusClaimResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -16158,7 +16515,7 @@
     "sharedContractRef": "managedWalletDepositBonusOfferSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -16420,7 +16777,7 @@
     "sharedContractRef": "subscriptionStatusSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -16628,7 +16985,7 @@
     "sharedContractRef": "subscriptionPlansResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -16775,7 +17132,7 @@
     "sharedContractRef": "purchaseSubscriptionRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -17049,7 +17406,7 @@
     "sharedContractRef": "purchaseSubscriptionRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -17491,7 +17848,7 @@
     "sharedContractRef": "welcomeTrialClaimResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -17731,7 +18088,7 @@
     "sharedContractRef": "welcomeTrialOfferSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -17983,7 +18340,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18071,7 +18428,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18168,7 +18525,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18265,7 +18622,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18362,7 +18719,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18459,7 +18816,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18556,7 +18913,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18653,7 +19010,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18750,7 +19107,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18847,7 +19204,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -18944,7 +19301,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19041,7 +19398,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19138,7 +19495,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19235,7 +19592,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19332,7 +19689,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19429,7 +19786,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19526,7 +19883,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19614,7 +19971,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19702,7 +20059,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19790,7 +20147,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19878,7 +20235,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -19975,7 +20332,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20063,7 +20420,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20151,7 +20508,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20239,7 +20596,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20327,7 +20684,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20415,7 +20772,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20503,7 +20860,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20591,7 +20948,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20688,7 +21045,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20785,7 +21142,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20882,7 +21239,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -20986,7 +21343,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21089,7 +21446,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21186,7 +21543,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21283,7 +21640,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21381,7 +21738,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21474,7 +21831,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21571,7 +21928,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21668,7 +22025,7 @@
     "sharedContractRef": "traderDetailResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21889,7 +22246,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -21986,7 +22343,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22083,7 +22440,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22180,7 +22537,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22277,7 +22634,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22375,7 +22732,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22472,7 +22829,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22569,7 +22926,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22666,7 +23023,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22763,7 +23120,7 @@
     "sharedContractRef": "traderRuntimeResponseSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -22984,7 +23341,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -23082,7 +23439,7 @@
     "sharedContractRef": "startTraderRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -23247,7 +23604,7 @@
     "sharedContractRef": "stopTraderRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -23406,7 +23763,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -23503,7 +23860,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -23601,7 +23958,7 @@
     "sharedContractRef": "updateTraderConfigRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -23937,7 +24294,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -24035,7 +24392,7 @@
     "sharedContractRef": "createTraderRequestSchema",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -24377,7 +24734,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -24465,7 +24822,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -24553,7 +24910,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -24641,7 +24998,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -24730,7 +25087,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"
@@ -24818,7 +25175,7 @@
     "sharedContractRef": "",
     "compatibility": {
       "contractVersion": "2026-08-31",
-      "registryVersion": "5.0.0",
+      "registryVersion": "5.1.0",
       "minCliVersion": "0.0.0",
       "maxCliVersion": "0.99.99",
       "openapi": "3.1.0"

@@ -23,9 +23,10 @@ describe("generated operation catalog", () => {
     assert.equal(CATALOG_SOURCE.package, "@alphafoxai/contracts");
     // Pinned to the contracts release the catalog was generated from. Bumped
     // when contracts 0.12.0 removed the admin operations (registry 4.2.0 ->
-    // 5.0.0). contractVersion stays 2026-08-31 on purpose, so installed CLIs
+    // 5.0.0), then for hl_wallet.fills.get in 0.13.0 (5.1.0). contractVersion
+    // stays 2026-08-31 on purpose, so installed CLIs
     // are not failed closed by the version gate.
-    assert.equal(CATALOG_SOURCE.registryVersion, "5.0.0");
+    assert.equal(CATALOG_SOURCE.registryVersion, "5.1.0");
     assert.equal(CATALOG_VERSION, "2026-08-31");
     // A floor well above the old handwritten 24-op list. Registry 5.0.0
     // removed the 63 admin operations, leaving 194.

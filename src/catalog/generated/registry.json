@@ -2,16 +2,16 @@
   "source": {
     "package": "@alphafoxai/contracts",
     "export": "public-api",
-    "contractsSha": "fa9663227a098b2fa1b21e53565d117350144da3",
-    "registryVersion": "5.0.0",
+    "contractsSha": "23df3f956f38b7051a4ed5a54233069420dcdc62",
+    "registryVersion": "5.1.0",
     "contractVersion": "2026-08-31",
     "scannedAt": "2026-08-31",
-    "totalOperations": 213,
-    "cliOperations": 194
+    "totalOperations": 214,
+    "cliOperations": 195
   },
   "compatibility": {
     "contractVersion": "2026-08-31",
-    "registryVersion": "5.0.0",
+    "registryVersion": "5.1.0",
     "minCliVersion": "0.0.0",
     "maxCliVersion": "0.99.99",
     "openapi": "3.1.0"
@@ -1901,6 +1901,30 @@
       "requestBodySchema": null,
       "querySchema": "JsonObject",
       "responseSchema": "hlAnalyticsWalletLiveRecentResponseSchema",
+      "errorSchema": "ProblemDetails"
+    },
+    {
+      "operationId": "hl_wallet.fills.get",
+      "method": "GET",
+      "path": "/api/v1/hl-wallet/fills",
+      "role": "user",
+      "risk": "read",
+      "auth": "bearer",
+      "scopes": [
+        "openid",
+        "profile",
+        "hl-wallet:read"
+      ],
+      "stream": false,
+      "file": false,
+      "pagination": true,
+      "idempotent": true,
+      "mvp": false,
+      "catchAll": false,
+      "contractStatus": "shared",
+      "requestBodySchema": null,
+      "querySchema": "JsonObject",
+      "responseSchema": "hlAnalyticsFillsResponseSchema",
       "errorSchema": "ProblemDetails"
     },
     {

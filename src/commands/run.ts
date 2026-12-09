@@ -61,6 +61,7 @@ import {
 import { cmdCache } from "../cache/run-command";
 import { cmdEngineBacktest } from "../engine-backtest/run-command";
 import { cmdResolveSymbols } from "../resolve-symbols/run-command";
+import { cmdHlWalletExport } from "../hl-wallet/run-command";
 import { cmdSkills } from "../skills/run-command";
 import {
   maybeNotifyCliUpdate,
@@ -169,6 +170,7 @@ export async function runCli(
           "alphafox engine-backtest sweep --experiment <uuid> --definition <id> --config @file --axes @file --exchange <id> --range FROM..TO --initial-equity N --no-persist [--verbose]",
           "alphafox cache status|clean [--tape|--runtime|--all]",
           "alphafox resolve-symbols <query...> [--exchange binance] [--asset-class equity_perp]",
+          "alphafox hl_wallet export --address 0x… --from YYYY-MM-DD [--to YYYY-MM-DD] --out DIR",
           "alphafox <domain> <resource> <action> [flags]",
         ],
       },
@@ -235,6 +237,13 @@ export async function runCli(
         // (engine_backtest.experiments.*) still goes through the typed tree.
         return await cmdTyped(cmd, args, flags, env);
       }
+      case "hl_wallet":
+      case "hl-wallet":
+        // The export walk is a built-in; every other hl_wallet read is typed.
+        if (args[0] === "export") {
+          return await cmdHlWalletExport(args.slice(1), flags, env);
+        }
+        return await cmdTyped(cmd, args, flags, env);
       case "resolve-symbols":
       case "resolve-symbol":
         return await cmdResolveSymbols(args, flags, env);

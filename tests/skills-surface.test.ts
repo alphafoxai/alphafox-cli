@@ -199,14 +199,18 @@ describe("Skills surface", () => {
     assert.match(wallet, /Any signed-in AlphaFox account/);
     assert.doesNotMatch(wallet, /admin-only/);
     assert.match(wallet, /Do not add live figures into archive totals/);
+    // Full history goes through the export, never Hyperliquid's recent-only fills API.
+    assert.match(wallet, /^alphafox hl_wallet export --address /m);
+    assert.match(wallet, /userFillsByTime/);
+    assert.match(wallet, /re-sorting by time and trade id breaks/);
     const ids = [...wallet.matchAll(/^- `(hl_wallet\.[a-z_.]+)`$/gm)].map((m) => m[1]);
-    assert.equal(ids.length, 8);
+    assert.equal(ids.length, 9);
     for (const id of ids) {
       const op = findCatalogOperation(id);
       assert.equal(op?.risk, "read", id);
     }
     const commands = [...wallet.matchAll(/^alphafox (hl_wallet [a-z_]+ get) /gm)].map((m) => m[1]);
-    assert.equal(commands.length, 8);
+    assert.equal(commands.length, 9);
     for (const words of commands) {
       const resolved = resolveTypedCommand(words.split(" "));
       assert.equal(resolved.kind, "operation", words);

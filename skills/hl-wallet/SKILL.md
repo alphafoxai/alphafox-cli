@@ -1,6 +1,6 @@
 ---
 name: alphafox-hl-wallet
-description: Read-only Hyperliquid wallet history for one address — PnL and fills by day and coin, USDC equity curve with net PnL and external flows, ledger movements, positions at the latest snapshot, orders and round trips — plus, on request, live account state, open orders and fills since the archive. Use when the user gives a 0x Hyperliquid address or asks how a Hyperliquid wallet / 钱包 / 交易员 traded, earned, or what it holds.
+description: Read-only Hyperliquid wallet history for one address — PnL and fills by day and coin, USDC equity curve with net PnL and external flows, ledger movements, positions at the latest snapshot, orders and round trips, and a full per-fill export over many days — plus, on request, live account state, open orders and fills since the archive. Use when the user gives a 0x Hyperliquid address or asks how a Hyperliquid wallet / 钱包 / 交易员 traded, earned, or what it holds.
 version: 0.3.26
 ---
 
@@ -28,6 +28,7 @@ alphafox hl_wallet activity get --address 0x… --end 2026-10-17 --days 7 --form
 alphafox hl_wallet live get --address 0x… --format json --no-input
 alphafox hl_wallet live_orders get --address 0x… --format json --no-input
 alphafox hl_wallet live_recent get --address 0x… --format json --no-input
+alphafox hl_wallet fills get --address 0x… --day 2026-10-16 --format json --no-input
 ```
 
 | Question | Call | Read |
@@ -40,10 +41,27 @@ alphafox hl_wallet live_recent get --address 0x… --format json --no-input
 | Account value, leverage, positions now | `live` | `live.equity_usdc`, `live.positions[]`, `live.as_of` |
 | Open orders now | `live_orders` | `orders[]`, `as_of` |
 | Fills, funding and ledger since the archive | `live_recent` | `archive_through`, `live.fills[]`, `live.funding[]`, `live.fills_tail` |
+| One page of one UTC day's fills (per-fill rows) | `fills` (`--day`, `--cursor`, `--limit ≤1000`) | `data[]`, `page.next_cursor`, `coverage` |
+| Every fill and position over weeks or months, to files | `export` (below) | files under `--out` |
 | Net PnL and equity up to now | `equity --live true` | `totals`, then `live_tail.net_pnl_to_as_of`, `live_tail.point`, `live_tail.interval` |
 | Ledger rows or fills by coin since the archive, classified like history | `ledger --live true`, `summary --live true` | `live_tail.rows[]`, `live_tail.days[]`, `live_tail.coins[]` |
 
 Start with `summary` + `equity` for "how did this wallet do". Add the others only when the question needs them.
+
+## Full history export
+
+For every fill or every historical position of a wallet over more than a few days, export; do not page `activity` (it reads at most 20 000 fills and returns 500 rows) and do not use Hyperliquid's `userFillsByTime`, which reaches only recent fills and drops some.
+
+```bash
+alphafox hl_wallet export --address 0x… --from 2026-06-01 --out ./hl-export --format json --no-input
+alphafox hl_wallet export --addresses @wallets.txt --from 2026-06-01 --to 2026-12-07 --out ./hl-export --format json --no-input
+```
+
+- It writes `<out>/<address>/fills/<day>.csv.gz` (one UTC day each), `manifest.json` (each day's coverage status and row count) and `round_trips.csv` (perp round trips, same rules as the wallet page). Progress lines go to stderr; stdout is one envelope.
+- Rows within a day keep the archive's venue sequence. Replay positions in file order; re-sorting by time and trade id breaks the `start_position` chain inside a millisecond.
+- After the walk it checks each applied day's rows against `summary`. `incomplete_export` (exit 1) names the days that differ; rerun the same command, which skips applied days and fetches the rest again.
+- Days the manifest lists as `missing`, `waiting`, `partial` or `provisional` are not final; report them by date. A `carried_in` round trip started before `--from`, so its entry is unknown.
+- A large wallet can take tens of minutes (one page per 0.35 s). Export only the wallets and days the question needs.
 
 ## Coverage first
 
@@ -117,3 +135,4 @@ Lead with the window, `status`, and any missing or partial dates. Then net PnL w
 - `hl_wallet.live.get`
 - `hl_wallet.live_orders.get`
 - `hl_wallet.live_recent.get`
+- `hl_wallet.fills.get`

@@ -57,6 +57,12 @@ Opening the operations to non-admin users changes only alphafox-web and the Skil
 line. Controlled SQL and wallet similarity search are not in this surface; they need their own
 service work first.
 
+`alphafox hl_wallet export` is the one built-in command in this domain. It pages
+`hl_wallet.fills.get` one UTC day at a time, writes per-day files in archive order, checks each
+applied day against `summary`, and derives round trips with the wallet page's rules. It adds a
+local write of read results, not a new query surface; the rationale is in the workspace note
+`notes/workspace/proposed/feature/2026-12-09-hyperliquid-wallet-fills-export.md`.
+
 ## Verification
 
 `tests/skills-surface.test.ts` checks:

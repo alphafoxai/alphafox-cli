@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { resolveTypedCommand } from "../src/catalog/command-tree";
+import { findCatalogOperation } from "../src/catalog/operations";
 
 const skillsRoot = join(__dirname, "..", "..", "skills");
 
@@ -172,16 +174,47 @@ describe("Skills surface", () => {
     assert.match(trading, /autoStart.*true/);
     assert.match(trading, /autoStart: false/);
     assert.match(trading, /dashboard\/traders\/\{traderId\}/);
+    assert.match(trading, /existingPositionOnlyFollowing/);
+    assert.match(trading, /trigger_sync/);
+    assert.match(trading, /actions byAction run/);
+    assert.match(trading, /reduce_position/);
     assert.match(engine, /dashboard\/traders\/backtest\/\{experimentId\}/);
     assert.match(router, /dashboard\/leaderboard/);
     assert.match(router, /autoStart: true/);
   });
 
-  it("teaches Passivbot paper acceptance config v2", () => {
-    const admin = readFileSync(join(skillsRoot, "admin", "SKILL.md"), "utf8");
-    assert.match(admin, /configSchemaVersion.*`1` and `2`/);
-    assert.match(admin, /Use `2` for new acceptance traders/);
-    assert.match(admin, /"configSchemaVersion": 2/);
+  it("ships no admin Skill or route to one", () => {
+    const router = readFileSync(join(skillsRoot, "alphafox", "SKILL.md"), "utf8");
+    assert.equal(existsSync(join(skillsRoot, "admin")), false);
+    assert.doesNotMatch(router, /alphafox-admin/);
+  });
+
+  it("teaches Hyperliquid wallet history as coverage-first, read-only catalog calls", () => {
+    const wallet = readFileSync(join(skillsRoot, "hl-wallet", "SKILL.md"), "utf8");
+    const router = readFileSync(join(skillsRoot, "alphafox", "SKILL.md"), "utf8");
+    assert.match(router, /`alphafox-hl-wallet`/);
+    assert.match(wallet, /Never treat a missing day as zero/);
+    assert.match(wallet, /fully covered/);
+    assert.match(wallet, /equity_change − external_flow − spot_cash_flow/);
+    assert.match(wallet, /Any signed-in AlphaFox account/);
+    assert.doesNotMatch(wallet, /admin-only/);
+    assert.match(wallet, /Do not add live figures into archive totals/);
+    // Full history goes through the export, never Hyperliquid's recent-only fills API.
+    assert.match(wallet, /^alphafox hl_wallet export --address /m);
+    assert.match(wallet, /userFillsByTime/);
+    assert.match(wallet, /re-sorting by time and trade id breaks/);
+    const ids = [...wallet.matchAll(/^- `(hl_wallet\.[a-z_.]+)`$/gm)].map((m) => m[1]);
+    assert.equal(ids.length, 9);
+    for (const id of ids) {
+      const op = findCatalogOperation(id);
+      assert.equal(op?.risk, "read", id);
+    }
+    const commands = [...wallet.matchAll(/^alphafox (hl_wallet [a-z_]+ get) /gm)].map((m) => m[1]);
+    assert.equal(commands.length, 9);
+    for (const words of commands) {
+      const resolved = resolveTypedCommand(words.split(" "));
+      assert.equal(resolved.kind, "operation", words);
+    }
   });
 
   it("does not teach chat product commands or paths", () => {

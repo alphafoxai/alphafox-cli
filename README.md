@@ -4,6 +4,9 @@ AlphaFox CLI (`alphafox`) — Agent and human entry for the versioned Public App
 
 Homepage: https://alphafoxai.github.io/alphafox-cli/
 
+AlphaFox: https://www.alphafox.app · CLI docs: https://www.alphafox.app/en/docs/cli
+(中文：https://www.alphafox.app/zh/docs/cli)
+
 ## Install
 
 Pick **one** of the following. Both install the CLI **and** register Agent

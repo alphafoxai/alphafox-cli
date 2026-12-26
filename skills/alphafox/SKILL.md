@@ -1,7 +1,7 @@
 ---
 name: alphafox
-description: "Route AlphaFox product CLI requests: installation/auth, market data, strategy configuration, backtests, traders, connectors, accounts and notifications. Repository development or AGENTS/Skills maintenance uses repository instructions, not product CLI operations."
-version: 0.3.24
+description: "Route AlphaFox product CLI requests: installation/auth, market data, strategy configuration, backtests, traders, connectors, accounts, notifications and Hyperliquid wallet history. Repository development or AGENTS/Skills maintenance uses repository instructions, not product CLI operations."
+version: 0.3.27
 ---
 
 # AlphaFox
@@ -29,7 +29,7 @@ A **trader** is a running strategy instance (paper or live), not a person. Creat
 | Exchange connectors | `alphafox-exchange` |
 | Account, wallet, subscription | `alphafox-account` |
 | Notification channels | `alphafox-notification` |
-| Admin-only operations | `alphafox-admin` |
+| Hyperliquid wallet / 0x address history, PnL, equity, positions, live state and open orders (read-only) | `alphafox-hl-wallet` |
 
 Load only rows needed for the requested operation, reusing Skills already read in this task (typical: shared + market when resolving a ticker + the operation Skill).
 

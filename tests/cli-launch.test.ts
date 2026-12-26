@@ -242,41 +242,15 @@ describe("cli launch", () => {
     assert.equal(err.error.type, "confirmation");
   });
 
-  it("direct Passivbot admin write stays uncataloged and high-risk", () => {
-    const path = "/api/admin/passivbot-paper-acceptance-traders";
-    const body = JSON.stringify({
-      name: "Passivbot paper acceptance",
-      exchangeConnectorId: "connector-1",
-      configSchemaVersion: 1,
-      config: {},
-      autoStart: true,
-    });
-    const blocked = run(["api", "POST", path, "--body", body]);
-    assert.equal(blocked.status, 10, blocked.stderr + blocked.stdout);
-    assert.equal(JSON.parse(blocked.stderr).error.type, "confirmation");
-
-    const preview = run([
-      "api",
-      "POST",
-      path,
-      "--body",
-      body,
-      "--dry-run",
-    ]);
-    assert.equal(preview.status, 0, preview.stderr + preview.stdout);
-    const result = JSON.parse(preview.stdout);
-    assert.equal(result.data.path, path);
-    assert.deepEqual(result.data.body, JSON.parse(body));
-
-    const facade = run([
-      "api",
-      "POST",
+  it("raw api refuses admin paths, even in dry-run", () => {
+    for (const path of [
+      "/api/admin/passivbot-paper-acceptance-traders",
       "/api/v1/admin/passivbot-paper-acceptance-traders",
-      "--body",
-      body,
-      "--dry-run",
-    ]);
-    assert.equal(facade.status, 77, facade.stderr + facade.stdout);
+    ]) {
+      const r = run(["api", "POST", path, "--body", "{}", "--dry-run"]);
+      assert.equal(r.status, 77, r.stderr + r.stdout);
+      assert.equal(JSON.parse(r.stderr).error.subtype, "facade_only");
+    }
   });
 
   it("auth login --browser fails closed without leaking a verifier", () => {

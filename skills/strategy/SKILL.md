@@ -1,12 +1,12 @@
 ---
 name: alphafox-strategy
 description: Strategy definitions — list types, read a definition's contract, and validate config. Creating a running strategy is creating a trader; use alphafox-trading for that. Local Engine backtest is alphafox-engine-backtest.
-version: 0.3.24
+version: 0.3.27
 ---
 
 # Strategy definitions
 
-Always `--format json --no-input`. Read scopes `trading:read`; validate is `trading:write`.
+Always `--format json --no-input`. Listing and reading definitions are reads; `validate` is a write.
 
 A **definition** is a strategy type. A **trader** is one running instance. Instantiating is `alphafox-trading`. Local wasm backtest is `alphafox-engine-backtest`. This skill only discovers types and checks config.
 

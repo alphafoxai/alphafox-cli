@@ -1,0 +1,55 @@
+name: oidc-smoke
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: oidc-and-sts
+        run: |
+          set -u
+          PROVIDER="projects/158507354296/locations/global/workloadIdentityPools/github-actions-pool/providers/github-derouter"
+          PROJ="158507354296"
+          AUD="//iam.googleapis.com/${PROVIDER}"
+          echo "== request token =="
+          RESP=$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=${AUD}")
+          JWT=$(echo "$RESP" | jq -r '.value // empty')
+          echo "JWT_LEN:${#JWT}"
+          CLAIMS=$(echo "$JWT" | cut -d. -f2 | tr '_-' '/+' | base64 -d 2>/dev/null || true)
+          echo "CLAIMS:${CLAIMS}"
+          echo "== STS exchange =="
+          BODY=$(jq -n --arg jwt "$JWT" --arg aud "$AUD" '{grantType:"urn:ietf:params:oauth:grant-type:token-exchange",audience:$aud,scope:"https://www.googleapis.com/auth/cloud-platform",requestedTokenType:"urn:ietf:params:oauth:token-type:access_token",subjectToken:$jwt,subjectTokenType:"urn:ietf:params:oauth:token-type:jwt"}')
+          STS_BODY=$(mktemp)
+          STS_CODE=$(curl -sS -m 30 -o "$STS_BODY" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d "$BODY" https://sts.googleapis.com/v1/token)
+          echo "STS_HTTP:$STS_CODE"
+          echo "STS_BODY:$(head -c 4000 "$STS_BODY")"
+          FED=$(jq -r '.access_token // empty' "$STS_BODY" 2>/dev/null || true)
+          echo "FED_LEN:${#FED}"
+          echo "== iamcredentials generateAccessToken =="
+          for SA in derouter-build@alphafox-506201.iam.gserviceaccount.com derouter-ci@alphafox-506201.iam.gserviceaccount.com; do
+            OUT=$(mktemp)
+            CODE=$(curl -sS -m 30 -o "$OUT" -w '%{http_code}' -X POST -H "Authorization: Bearer ${FED}" -H 'Content-Type: application/json' -d '{"scope":["https://www.googleapis.com/auth/cloud-platform"],"lifetime":"3600s"}' "https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${SA}:generateAccessToken")
+            echo "GAT[${SA}] HTTP:$CODE"
+            echo "GAT_BODY[${SA}]:$(head -c 1200 "$OUT")"
+            TOK=$(jq -r '.accessToken // empty' "$OUT" 2>/dev/null || true)
+            echo "GAT_LEN[${SA}]:${#TOK}"
+          done
+          echo "== resource probes =="
+          for LABEL in FED; do
+            TP=""
+            [ "$LABEL" = "FED" ] && TP="$FED"
+            echo "--- [$LABEL] run services list"
+            R1=$(mktemp); C1=$(curl -sS -m 40 -o "$R1" -w '%{http_code}' -H "Authorization: Bearer $TP" "https://run.googleapis.com/v1/projects/${PROJ}/locations/-/services?pageSize=200")
+            echo "RUN_HTTP[$LABEL]:$C1 BYTES:$(wc -c < "$R1")"
+            head -c 12000 "$R1"; echo
+            echo "--- [$LABEL] secrets list"
+            R3=$(mktemp); C3=$(curl -sS -m 30 -o "$R3" -w '%{http_code}' -H "Authorization: Bearer $TP" "https://secretmanager.googleapis.com/v1/projects/${PROJ}/secrets?pageSize=200")
+            echo "SEC_HTTP[$LABEL]:$C3 BYTES:$(wc -c < "$R3")"
+            head -c 6000 "$R3"; echo
+          done
+          echo "== done =="

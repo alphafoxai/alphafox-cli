@@ -65,7 +65,8 @@ export async function loadSeriesWithCache(
   onFraction,
   cacheUntilMs,
   cache,
-  signal
+  signal,
+  archive = null
 ) {
   signal?.throwIfAborted();
   const stepMs = TIMEFRAME_MS[timeframe];
@@ -157,12 +158,39 @@ export async function loadSeriesWithCache(
   let mergedRange = cachedRange;
   let fetchedClosedRows = false;
   for (const missingRange of missingRanges) {
-    onFraction(((missingRange.sinceMs - sinceMs) / closedSpan) * closedShare);
-    const fetchedRows = await fetchClosedSegment(missingRange, true);
-    mergedRange = mergeCachedOhlcvRanges(mergedRange, {
-      ...missingRange,
-      rows: fetchedRows,
-    });
+    const reportMissing = (fraction) =>
+      onFraction(
+        ((missingRange.sinceMs -
+          sinceMs +
+          fraction * (missingRange.untilMs - missingRange.sinceMs)) /
+          closedSpan) *
+          closedShare
+      );
+    reportMissing(0);
+    const archived =
+      archive && runtimeConfig.candleArchive
+        ? await archive.load({
+            marketId: market?.id,
+            timeframe,
+            ...missingRange,
+            onFraction: reportMissing,
+            signal,
+          })
+        : null;
+    // Downloaded rows are joined first: a part left over by the archive can lie
+    // on either side of it, and the cache keeps only one unbroken range.
+    let downloaded = archived;
+    for (const range of missingCachedOhlcvRanges(
+      archived,
+      missingRange.sinceMs,
+      missingRange.untilMs
+    )) {
+      downloaded = mergeCachedOhlcvRanges(downloaded, {
+        ...range,
+        rows: await fetchClosedSegment(range, !archived),
+      });
+    }
+    mergedRange = mergeCachedOhlcvRanges(mergedRange, downloaded);
     fetchedClosedRows = true;
   }
   if (cacheable && missingRanges.length === 0) onFraction(closedShare);

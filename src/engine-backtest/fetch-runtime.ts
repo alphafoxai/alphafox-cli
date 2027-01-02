@@ -39,6 +39,15 @@ const HASHED_BLOB_RUNTIME_FILES = [
 
 export type BlobRuntimeFileKey = keyof typeof BLOB_RUNTIME_FILES;
 
+/** The native program of one platform, packed with brotli. */
+export interface NativeProgramRef {
+  readonly url: string;
+  readonly downloadBytes: number;
+  /** Of the unpacked program. */
+  readonly sha256: string;
+  readonly bytes: number;
+}
+
 export interface EngineBacktestBlobManifest {
   readonly version: string;
   readonly hash: string;
@@ -54,11 +63,15 @@ export interface EngineBacktestBlobManifest {
   readonly nodeWorkerPath: string;
   readonly passivbotKernel: string;
   readonly passivbotKernelModule: string;
+  /** By `<process.platform>-<process.arch>`. Empty on older releases. */
+  readonly nativePrograms: Readonly<Record<string, NativeProgramRef>>;
 }
 
 export interface FetchRuntimeHooks {
   readonly fetch?: typeof fetch;
   readonly cacheDir?: string;
+  /** Download of the native program, 0 to 1. */
+  readonly onDownload?: (fraction: number) => void;
 }
 
 export function resolveBacktestWasmManifestUrl(
@@ -136,17 +149,40 @@ export function parseEngineBacktestBlobManifest(
     nodeWorkerPath: readRequiredHttps(record.nodeWorkerPath, "nodeWorkerPath"),
     passivbotKernel,
     passivbotKernelModule,
+    nativePrograms: readNativePrograms(record.native),
   };
 }
 
-export async function ensureBlobRuntime(
+/** Message format this CLI speaks with the program. */
+export const NATIVE_PROGRAM_PROTOCOL = 1;
+
+/**
+ * Entries this CLI cannot use are left out: the WASM files of the same release
+ * do the same work, so they must not stop a backtest.
+ */
+function readNativePrograms(
+  value: unknown
+): Readonly<Record<string, NativeProgramRef>> {
+  const native = value as
+    | { protocol?: unknown; programs?: Record<string, Partial<NativeProgramRef>> }
+    | undefined;
+  if (native?.protocol !== NATIVE_PROGRAM_PROTOCOL || !native.programs) return {};
+  return Object.fromEntries(
+    Object.entries(native.programs).filter(
+      (entry): entry is [string, NativeProgramRef] =>
+        typeof entry[1]?.url === "string" &&
+        entry[1].url.startsWith("https://") &&
+        /^[0-9a-f]{64}$/.test(entry[1].sha256 ?? "") &&
+        Number.isSafeInteger(entry[1].bytes) &&
+        Number.isSafeInteger(entry[1].downloadBytes)
+    )
+  );
+}
+
+export async function fetchRuntimeManifest(
   env: NodeJS.ProcessEnv = process.env,
   hooks?: FetchRuntimeHooks
-): Promise<{
-  readonly manifest: EngineBacktestBlobManifest;
-  readonly directory: string;
-  readonly nodeEntry: string;
-}> {
+): Promise<EngineBacktestBlobManifest> {
   const fetchImpl = hooks?.fetch ?? fetch;
   const manifestUrl = resolveBacktestWasmManifestUrl(env);
   let response: Response;
@@ -170,7 +206,20 @@ export async function ensureBlobRuntime(
       details: { manifestUrl, status: response.status },
     });
   }
-  const manifest = parseEngineBacktestBlobManifest(await response.json());
+  return parseEngineBacktestBlobManifest(await response.json());
+}
+
+export async function ensureBlobRuntime(
+  env: NodeJS.ProcessEnv = process.env,
+  hooks?: FetchRuntimeHooks,
+  knownManifest?: EngineBacktestBlobManifest
+): Promise<{
+  readonly manifest: EngineBacktestBlobManifest;
+  readonly directory: string;
+  readonly nodeEntry: string;
+}> {
+  const fetchImpl = hooks?.fetch ?? fetch;
+  const manifest = knownManifest ?? (await fetchRuntimeManifest(env, hooks));
   const directory = hooks?.cacheDir ?? resolveRuntimeCacheDir(manifest.hash, env);
   if (await runtimeMatchesHash(directory, manifest.hash)) {
     return {

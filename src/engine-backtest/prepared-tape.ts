@@ -49,7 +49,11 @@ export async function prepareWorkerTape(
   buffers: Readonly<Record<string, ArrayBuffer>>
 ): Promise<EnginePreparedTape> {
   requirePreparedTapeClient(client);
-  const prepared = await client.prepareTape(tape, cloneTapeBuffers(buffers));
+  // A WASM worker takes the buffers over, so it gets its own copy.
+  const prepared = await client.prepareTape(
+    tape,
+    client.concurrent ? { ...buffers } : cloneTapeBuffers(buffers)
+  );
   const failure = preparedTapeFailure(prepared);
   if (failure) {
     throw preparedTapeError(failure.code, failure.message, prepared);

@@ -50,6 +50,8 @@ export interface TapeExchangeRuntimeConfig {
   readonly fundingPageLimit: number;
   /** The venue ignores the start time and serves numbered pages, newest first. */
   readonly fundingPagesFromNewest?: boolean;
+  /** Closed 1m, 3m and 5m candles are also published as daily and monthly files. */
+  readonly candleArchive?: boolean;
   readonly requestParams: Readonly<Record<string, unknown>>;
   readonly constructorOptions?: Readonly<Record<string, unknown>>;
   readonly unsupportedTimeframes?: readonly string[];
@@ -334,6 +336,14 @@ export interface TapeLoadOptions extends TapeProxyOptions {
     exchange: TapeExchangeDefinition,
     constructorOptions: Record<string, unknown>
   ) => Promise<TapeRuntimeExchange> | TapeRuntimeExchange;
+  /**
+   * Downloads files of the venue's candle archive; `null` turns it off. The
+   * default is `fetch`, and off when a proxy is configured, because `fetch`
+   * does not use the proxy of the ccxt client.
+   */
+  readonly archiveFetcher?:
+    | ((url: string, signal?: AbortSignal) => Promise<Response>)
+    | null;
 }
 
 export interface TapeRuntimeExchange {

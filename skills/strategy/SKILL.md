@@ -8,7 +8,7 @@ version: 0.3.27
 
 Always `--format json --no-input`. Listing and reading definitions are reads; `validate` is a write.
 
-A **definition** is a strategy type. A **trader** is one running instance. Instantiating is `alphafox-trading`. Local wasm backtest is `alphafox-engine-backtest`. This skill only discovers types and checks config.
+A **definition** is a strategy type. A **trader** is one running instance. Instantiating is `alphafox-trading`. Local backtest is `alphafox-engine-backtest`. This skill only discovers types and checks config.
 
 Human-named tickers go through `alphafox resolve-symbols` (`skills/market`) before they enter a config you later validate or hand to create. 美股 are equity perps in `binance_perp_usdt` (`NVDA/USDT:USDT`, `assetClass=equity_perp`).
 

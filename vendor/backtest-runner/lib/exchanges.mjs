@@ -99,9 +99,12 @@ export function tapeExchangeRuntimeConfig(exchange) {
   switch (exchange.ccxtId) {
     case "binanceusdm":
       return {
-        ohlcvPageLimit: 1500,
+        // 1000 is the largest page that costs five request weight; 1500 costs
+        // ten, so it is slower for the same rate limit.
+        ohlcvPageLimit: 1000,
         fundingPageLimit: 1000,
         requestParams: {},
+        candleArchive: true,
       };
     case "okx":
       return {

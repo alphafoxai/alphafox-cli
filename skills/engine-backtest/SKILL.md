@@ -1,6 +1,6 @@
 ---
 name: alphafox-engine-backtest
-description: Local Engine WASM backtest (alphafox engine-backtest run|sweep) vs catalog experiment CRUD. After a persisted run, include https://www.alphafox.app/zh/dashboard/traders/backtest/{experimentId}.
+description: Local Engine backtest (alphafox engine-backtest run|sweep) vs catalog experiment CRUD. After a persisted run, include https://www.alphafox.app/zh/dashboard/traders/backtest/{experimentId}.
 version: 0.3.27
 ---
 
@@ -14,7 +14,7 @@ Human-mentioned tickers must be resolved with `alphafox resolve-symbols` (`skill
 
 | Intent | Use | Do not |
 |---|---|---|
-| Iterate a strategy locally (pull tape + run wasm + optional persist) | `alphafox engine-backtest run` (hyphen, built-in) | Do not treat this as server-side execution of `engine_backtest.experiments.byId.runs.create` |
+| Iterate a strategy locally (pull tape + replay + optional persist) | `alphafox engine-backtest run` (hyphen, built-in) | Do not treat this as server-side execution of `engine_backtest.experiments.byId.runs.create` |
 | Local parameter search with explicit axes; persist one Sweep after completion | `alphafox engine-backtest sweep` | Never loop `runs.create` per coordinate. Do not call the retired web Chat Backtest job path |
 | Local search with zero writes | `alphafox engine-backtest sweep ... --no-persist` | Do not persist a cancelled or incomplete search |
 | List / get / delete persisted Sweeps | Catalog `engine_backtest.experiments.byId.sweeps.*` | Do not invent a second catalog. Delete is high-risk and needs `--yes` |
@@ -31,15 +31,18 @@ alphafox schema engine_backtest.experiments.byId.sweeps.create --format json --n
 
 ## Local run
 
-The tape runner ships inside the CLI (plus `ccxt` for public-market pulls). The wasm / Node host is downloaded from the public Vercel Blob manifest (`engine-backtest/latest.json`) into `~/.cache/alphafox/engine-backtest/<hash>/` on first run.
+The tape runner ships inside the CLI (plus `ccxt` for public-market pulls). The replay runs on this computer in a native program of the current Engine release, about 9 MB, which the CLI downloads on the first run and checks against the release's SHA-256 before every start. Without a program for this computer, or when it cannot start, the CLI uses the WASM runtime: same numbers, several times slower. `data.runtime` is `native` or `wasm`; `data.runtimeNote` says why the slower one ran. Pass the note on when the user asks why a backtest is slow.
+
+Closed Binance candles come from the exchange's public archive files, the rest from its API. `HTTPS_PROXY` (http or https) is used for every request on Node 24.14 and later.
 
 For a requested backtest with supplied config, preserve and validate it against the definition; do not require the live-trader execution review. Use `alphafox-strategy` to resolve unknown fields or a requested guided configuration. Ask for unresolved required values or materially ambiguous choices. Respect the requested range, data-quality mode and persistence scope; a local-only request uses `--no-persist`. Live trader creation remains a separate requested and approved action.
 
 Local overrides, in order:
 
-1. `ALPHAFOX_BACKTEST_WASM_DIR` / `ALPHAFOX_BACKTEST_RUNNER_DIR`
-2. `ALPHAFOX_ENGINE_ROOT` + `/npm/backtest-wasm` or `/npm/backtest-runner`
-3. Sibling `../alphafox-engine/npm/...` only when `ALPHAFOX_USE_LOCAL_BACKTEST=1`
+1. `ALPHAFOX_BACKTEST_PROGRAM=<path>` runs that native program; `ALPHAFOX_BACKTEST_RUNTIME=wasm` skips the native program
+2. `ALPHAFOX_BACKTEST_WASM_DIR` / `ALPHAFOX_BACKTEST_RUNNER_DIR`
+3. `ALPHAFOX_ENGINE_ROOT` + `/npm/backtest-wasm` or `/npm/backtest-runner`
+4. Sibling `../alphafox-engine/npm/...` only when `ALPHAFOX_USE_LOCAL_BACKTEST=1`
 
 Do not install `@alphafoxai/backtest-wasm` or `@alphafoxai/backtest-runner` from GitHub Packages.
 

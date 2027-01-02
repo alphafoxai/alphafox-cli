@@ -58,7 +58,7 @@ export interface EngineBacktestRunArgs {
   readonly configSchemaVersion?: number;
   readonly executionModelOverride?: Partial<ExecutionModel>;
   readonly persist: boolean;
-  /** Forward raw Engine WASM worker stdout/stderr. Disabled by default. */
+  /** Forward the raw Engine logs. Disabled by default. */
   readonly verbose: boolean;
   /** Replay/download bar. Defaults to 1m; never finer. */
   readonly replayTimeframe: string;
@@ -248,6 +248,11 @@ export interface EnginePreparedTape {
 }
 
 export interface BacktestClientLike {
+  /**
+   * Serves several runs at once on one prepared tape, and leaves the caller's
+   * candle buffers alone.
+   */
+  readonly concurrent?: boolean;
   init(): Promise<string>;
   version(): Promise<string>;
   strategyDefinitions(): Promise<{
@@ -377,6 +382,10 @@ export interface EngineBacktestRunSuccess {
   /** Part of the funding is not in the result. */
   readonly fundingIncomplete: boolean;
   readonly engineVersion: string;
+  /** Both return the same numbers; native is several times faster. */
+  readonly runtime: "native" | "wasm";
+  /** Why the slower runtime was used. */
+  readonly runtimeNote?: string;
   readonly experimentId: string;
   readonly runId?: string;
   readonly experimentUrl: string;
@@ -460,6 +469,10 @@ export interface EngineBacktestSweepSuccess {
   } | null;
   readonly points: readonly EngineBacktestSweepPointRow[];
   readonly engineVersion: string;
+  /** Both return the same numbers; native is several times faster. */
+  readonly runtime: "native" | "wasm";
+  /** Why the slower runtime was used. */
+  readonly runtimeNote?: string;
   readonly experimentId?: string;
   readonly experimentUrl?: string;
   readonly coverageWarnings: readonly string[];

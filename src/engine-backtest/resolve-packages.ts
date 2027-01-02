@@ -4,7 +4,11 @@ import { dirname, isAbsolute, join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { EngineBacktestError } from "./errors";
-import { ensureBlobRuntime, type FetchRuntimeHooks } from "./fetch-runtime";
+import {
+  ensureBlobRuntime,
+  type EngineBacktestBlobManifest,
+  type FetchRuntimeHooks,
+} from "./fetch-runtime";
 import { importNativeModule } from "./native-import";
 import type { BacktestRunnerModule, BacktestWasmModule } from "./types";
 
@@ -34,7 +38,7 @@ const PACKAGE_DESCRIPTORS: Record<PackageKind, PackageDescriptor> = {
     useMainFallback: false,
     entryCandidates: ["node.mjs", "node.js", "node.cjs"],
     installHint:
-      "Set ALPHAFOX_BACKTEST_WASM_DIR / ALPHAFOX_ENGINE_ROOT, or ALPHAFOX_USE_LOCAL_BACKTEST=1 with a sibling Engine build. Otherwise the CLI downloads the Node runtime from Vercel Blob.",
+      "Set ALPHAFOX_BACKTEST_WASM_DIR / ALPHAFOX_ENGINE_ROOT, or ALPHAFOX_USE_LOCAL_BACKTEST=1 with a sibling Engine build. Otherwise the CLI downloads the runtime of the current release.",
   },
   runner: {
     specifier: RUNNER_SPEC,
@@ -158,7 +162,7 @@ function shouldUseLocalOverride(env: NodeJS.ProcessEnv): boolean {
   return env.ALPHAFOX_USE_LOCAL_BACKTEST === "1";
 }
 
-function hasExplicitLocalDir(
+export function hasExplicitLocalDir(
   kind: PackageKind,
   env: NodeJS.ProcessEnv
 ): boolean {
@@ -333,7 +337,8 @@ function assertRunnerModule(
 
 export async function loadBacktestWasm(
   env: NodeJS.ProcessEnv = process.env,
-  hooks?: ResolvePackageHooks
+  hooks?: ResolvePackageHooks,
+  manifest?: EngineBacktestBlobManifest
 ): Promise<{ readonly module: BacktestWasmModule; readonly resolved: ResolvedPackagePath }> {
   if (hasExplicitLocalDir("wasm", env)) {
     const resolved = resolveBacktestPackagePath("wasm", env, hooks);
@@ -343,7 +348,7 @@ export async function loadBacktestWasm(
     );
     return { module: mod, resolved };
   }
-  const runtime = await ensureBlobRuntime(env, hooks);
+  const runtime = await ensureBlobRuntime(env, hooks, manifest);
   const mod = assertWasmModule(
     await importFile(runtime.nodeEntry, hooks),
     runtime.nodeEntry

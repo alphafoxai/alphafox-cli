@@ -31,7 +31,9 @@ alphafox schema engine_backtest.experiments.byId.sweeps.create --format json --n
 
 ## Local run
 
-The tape runner ships inside the CLI (plus `ccxt` for public-market pulls). The replay runs on this computer in a native program of the current Engine release, about 9 MB, which the CLI downloads on the first run and checks against the release's SHA-256 before every start. Without a program for this computer, or when it cannot start, the CLI uses the WASM runtime: same numbers, several times slower. `data.runtime` is `native` or `wasm`; `data.runtimeNote` says why the slower one ran. Pass the note on when the user asks why a backtest is slow.
+The tape runner and the clients of its five exchanges ship inside the CLI. The replay runs on this computer in a native program of the current Engine release, about 9 MB, which the CLI downloads on the first run and checks against the release's SHA-256 before every start. Without a program for this computer, or when it cannot start, the CLI uses the WASM runtime: same numbers, several times slower. `data.runtime` is `native` or `wasm`; `data.notes` says why the slower one ran; pass it on when the user asks why a backtest is slow.
+
+Without a connection, a range that ran before runs again from the candles, funding and market rules saved on this computer. `data.notes` then gives their date: tell the user, because the exchange may have changed its rules since. A range that was never loaded fails; do not shorten it to make it pass.
 
 Closed Binance candles come from the exchange's public archive files, the rest from its API. `HTTPS_PROXY` (http or https) is used for every request on Node 24.14 and later.
 

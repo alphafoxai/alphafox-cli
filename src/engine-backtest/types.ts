@@ -397,8 +397,8 @@ export interface EngineBacktestRunSuccess {
   readonly engineVersion: string;
   /** Both return the same numbers; native is several times faster. */
   readonly runtime: "native" | "wasm";
-  /** Why the slower runtime was used. */
-  readonly runtimeNote?: string;
+  /** What was special about this run: a slower runtime, no connection. */
+  readonly notes: readonly string[];
   readonly definitionId: string;
   readonly exchange: string;
   readonly symbols: readonly string[];
@@ -504,8 +504,8 @@ export interface EngineBacktestSweepSuccess {
   readonly engineVersion: string;
   /** Both return the same numbers; native is several times faster. */
   readonly runtime: "native" | "wasm";
-  /** Why the slower runtime was used. */
-  readonly runtimeNote?: string;
+  /** What was special about this run: a slower runtime, no connection. */
+  readonly notes: readonly string[];
   readonly definitionId: string;
   readonly exchange: string;
   readonly symbols: readonly string[];

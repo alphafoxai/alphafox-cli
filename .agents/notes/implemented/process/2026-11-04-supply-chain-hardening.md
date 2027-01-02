@@ -10,7 +10,7 @@ CI referenced actions by mutable tags, no bot proposed dependency updates, and t
 
 - Every third-party `uses:` in the workflows and composite actions is pinned to a full commit SHA with the version as a trailing comment; local and docker:// refs are unchanged.
 - Dependabot opens weekly, grouped minor/patch updates per ecosystem, waits seven days after a release (cooldown), and keeps SHA pins current. Auto-merge is not enabled.
-- The `test` job runs `pnpm audit --prod --audit-level high` after the frozen install. Undici (through ccxt) and fast-uri are fixed by in-major overrides in `package.json`. The vendored copy under `vendor/backtest-runner` has no lockfile and is not gated here; the engine owns it.
+- The `test` job runs `pnpm audit --audit-level high` after the frozen install. Until 2027-01-02 it had `--prod`; ccxt is a development dependency since then, and parts of it are packed into the release. Undici (through ccxt) and fast-uri are fixed by in-major overrides in `package.json`. The vendored copy under `vendor/backtest-runner` has no lockfile and is not gated here; the engine owns it.
 
 ## Alternatives considered
 

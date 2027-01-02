@@ -3,17 +3,14 @@ import { availableParallelism } from "node:os";
 
 import { resolveProfile, type ProfileName } from "../config/profiles";
 import { apiRequest as defaultApiRequest } from "../http/client";
-import { resolveTapeCacheDir } from "../cache/paths";
 import { loadTokens } from "../keychain/store";
 import { BacktestAccount, missingExperiment } from "./api";
-import {
-  requireTapeCoverageIssues,
-  summarizeTapeCoverageNotice,
-} from "./coverage-notice";
+import { summarizeTapeCoverageNotice } from "./coverage-notice";
 import { EngineBacktestError, isEngineBacktestError } from "./errors";
 import { hasFundingGap } from "./funding-gap";
 import { computeHoldBenchmark, holdFigures } from "./hold-benchmark";
 import { loadConfigValue, loadEngineBacktestConfig } from "./load-config";
+import { loadBacktestTape } from "./load-tape";
 import { prepareEngineBacktestConfig } from "./web-ui-config-defaults";
 import { parseSweepAxesDocument } from "./parse-axes";
 import {
@@ -27,7 +24,6 @@ import {
   uniqueSeriesField,
 } from "./persist";
 import {
-  ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
   mapPreparedTapeError,
   prepareWorkerTape,
   releaseWorkerTape,
@@ -38,8 +34,7 @@ import {
   resolveStrategyDefinition,
   type RuntimeStrategyDefinition,
 } from "./strategy-definition";
-import { mergeReplayTimeframeWithPlan } from "./replay-timeframe";
-import { openBacktest, resolveExchange, tapeLoadOptions } from "./runtime";
+import { openBacktest, resolveExchange } from "./runtime";
 import type {
   EngineBacktestCliFlags,
   EngineBacktestRunDeps,
@@ -72,7 +67,6 @@ import type {
   EnginePreparedTape,
   EngineSupportedBacktestPlan,
   SubscriptionTier,
-  TapeLoadProgress,
   TapeLoadResult,
 } from "./types";
 
@@ -231,19 +225,12 @@ export async function executeEngineBacktestSweep(
     const exchange = resolveExchange(runner, args.exchange);
 
     const coverage = unionTapePlans(tapePlans);
-    const replayPlan = mergeReplayTimeframeWithPlan({
-      replayTimeframe: args.replayTimeframe,
-      planTimeframes: coverage.timeframes,
-      seriesRequirements: coverage.seriesRequirements,
-      symbols: coverage.symbols,
-    });
-
     emitProgress("tape", 0);
     let tapeResult: TapeLoadResult = {
       tape: {
         from: "",
         to: "",
-        baseTimeframe: replayPlan.baseTimeframe,
+        baseTimeframe: args.replayTimeframe,
         markets: {},
         series: [],
       },
@@ -251,50 +238,17 @@ export async function executeEngineBacktestSweep(
       coverageWarnings: [],
       coverageIssues: [],
     };
+    let dataNote: string | undefined;
     if (tapePlans.length > 0) {
-      try {
-        tapeResult = await runner.loadTape(
-          {
-            exchangeId: exchange.id,
-            exchange,
-            symbols: coverage.symbols,
-            baseTimeframe: replayPlan.baseTimeframe,
-            timeframes: replayPlan.timeframes,
-            seriesRequirements: replayPlan.seriesRequirements,
-            needsFunding: coverage.needsFunding,
-            auxiliaryDataRequirements: coverage.auxiliaryDataRequirements,
-            fromMs: args.range.fromMs,
-            toMs: args.range.toMs,
-            dataQualityMode: args.dataQualityMode,
-            cacheDir: resolveTapeCacheDir(env),
-            seriesConcurrency: ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
-            onProgress: (progress: TapeLoadProgress) => {
-              emitProgress(
-                progress.stage || "tape",
-                progress.fraction,
-                progress.detail
-              );
-            },
-          },
-          tapeLoadOptions()
-        );
-      } catch (err) {
-        if (isEngineBacktestError(err)) throw err;
-        const issues =
-          err && typeof err === "object" && "issues" in err
-            ? (err as { issues: unknown }).issues
-            : undefined;
-        throw new EngineBacktestError({
-          type: "runtime",
-          subtype: issues ? "tape_unavailable" : "tape_load_failed",
-          message: err instanceof Error ? err.message : String(err),
-          details: issues ? { issues } : undefined,
-        });
-      }
-      tapeResult = {
-        ...tapeResult,
-        coverageIssues: requireTapeCoverageIssues(tapeResult.coverageIssues),
-      };
+      ({ tapeResult, note: dataNote } = await loadBacktestTape({
+        runner,
+        exchange,
+        plan: coverage,
+        args,
+        range: args.range,
+        env,
+        emitProgress,
+      }));
     }
     emitProgress("tape", 1);
 
@@ -510,7 +464,7 @@ export async function executeEngineBacktestSweep(
       fundingIncomplete: hasFundingGap(tapeResult.tape),
       engineVersion,
       runtime: runtime.kind,
-      runtimeNote: runtime.note,
+      notes: [...runtime.notes, ...(dataNote ? [dataNote] : [])],
       definitionId: args.definitionId,
       exchange: exchange.id,
       symbols: coverage.symbols,

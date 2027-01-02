@@ -17,7 +17,7 @@ another, each with its own copy of the candles.
 - The program is downloaded from the release manifest, stored under its SHA-256 and checked
   before every start. It gets no environment variables, so tokens stay in the CLI.
 - If there is no program for the computer, or it cannot be downloaded or started, the WASM
-  runtime of the same release does the work. The result says so in `runtimeNote`.
+  runtime of the same release does the work. The result says so in `notes`.
 - A search hands out small batches from one queue instead of a fixed share per worker.
 - The vendored tape runner reads closed Binance candles from the exchange's archive files.
 - The CLI tells Node to use `HTTPS_PROXY`. Before, market data went through the proxy and

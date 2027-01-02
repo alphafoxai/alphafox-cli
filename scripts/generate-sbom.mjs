@@ -1,6 +1,7 @@
 /**
  * Emit a CycloneDX 1.5 SBOM from the pnpm production tree.
  * `npm sbom` does not understand this pnpm layout (npm 11 ESBOMPROBLEMS).
+ * Packages inside dist/exchanges.mjs are not in that tree; the build lists them.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -53,6 +54,13 @@ const list = JSON.parse(
 const trees = Array.isArray(list) ? list : [list];
 const components = new Map();
 for (const tree of trees) walk(tree, components);
+const bundled = JSON.parse(
+  readFileSync(join(root, "dist", "exchanges.packages.json"), "utf8")
+);
+for (const { name, version } of bundled) {
+  const purl = npmPurl(name, version);
+  components.set(purl, { type: "library", name, version, purl });
+}
 
 const bom = {
   bomFormat: "CycloneDX",

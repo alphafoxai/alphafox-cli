@@ -1,12 +1,11 @@
 import { createHash, randomUUID } from "node:crypto";
-import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 
+import { keepJsonFile, readJsonFile } from "../cache/json-file";
+import { resolveRuntimeCacheRoot } from "../cache/paths";
+import { pruneVersions } from "../cache/prune";
+import { download, errorText } from "./download";
 import { EngineBacktestError } from "./errors";
 
 export const BACKTEST_RUNTIME_PROTOCOL = 1;
@@ -25,19 +24,26 @@ export const BLOB_RUNTIME_FILES = {
   passivbotKernelModule: "passivbot-kernel.mjs",
 } as const;
 
-const HASHED_BLOB_RUNTIME_FILES = [
-  BLOB_RUNTIME_FILES.wasm,
-  BLOB_RUNTIME_FILES.passivbotKernel,
-  BLOB_RUNTIME_FILES.wasmExec,
-  BLOB_RUNTIME_FILES.worker,
-  BLOB_RUNTIME_FILES.passivbotKernelModule,
-  BLOB_RUNTIME_FILES.client,
-  BLOB_RUNTIME_FILES.node,
-  BLOB_RUNTIME_FILES.nodeWorker,
-  BLOB_RUNTIME_FILES.nodeWorkerPath,
-] as const;
-
 export type BlobRuntimeFileKey = keyof typeof BLOB_RUNTIME_FILES;
+
+/** The order in which the release hash covers the files. */
+const HASHED_RUNTIME_FILES: readonly BlobRuntimeFileKey[] = [
+  "wasm",
+  "passivbotKernel",
+  "wasmExec",
+  "worker",
+  "passivbotKernelModule",
+  "client",
+  "node",
+  "nodeWorker",
+  "nodeWorkerPath",
+];
+
+/** Name of the folder of one release in the cache. */
+export const RUNTIME_VERSION = /^[0-9a-f]{16}$/;
+
+/** The release service answers within a second or not at all. */
+const MANIFEST_TIMEOUT_MS = 10_000;
 
 /** The native program of one platform, packed with brotli. */
 export interface NativeProgramRef {
@@ -65,6 +71,13 @@ export interface EngineBacktestBlobManifest {
   readonly passivbotKernelModule: string;
   /** By `<process.platform>-<process.arch>`. Empty on older releases. */
   readonly nativePrograms: Readonly<Record<string, NativeProgramRef>>;
+  /** SHA-256 of each file. Missing on older releases, which only have `hash`. */
+  readonly sha256?: Readonly<Record<BlobRuntimeFileKey, string>>;
+  /**
+   * Set when the release service could not be reached: the time at which this
+   * copy of its answer was saved.
+   */
+  readonly savedAt?: string;
 }
 
 export interface FetchRuntimeHooks {
@@ -88,18 +101,6 @@ export function resolveBacktestWasmManifestUrl(
   return DEFAULT_BACKTEST_WASM_MANIFEST_URL;
 }
 
-export function resolveRuntimeCacheDir(
-  hash: string,
-  env: NodeJS.ProcessEnv = process.env
-): string {
-  const override = env.ALPHAFOX_BACKTEST_RUNTIME_CACHE_DIR?.trim();
-  if (override) {
-    return join(override, hash);
-  }
-  const xdg = env.XDG_CACHE_HOME?.trim();
-  return join(xdg || join(homedir(), ".cache"), "alphafox", "engine-backtest", hash);
-}
-
 export function parseEngineBacktestBlobManifest(
   value: unknown
 ): EngineBacktestBlobManifest {
@@ -119,7 +120,7 @@ export function parseEngineBacktestBlobManifest(
     });
   }
   const hash = readRequiredString(record.hash, "hash");
-  if (!/^[0-9a-f]{16}$/.test(hash)) {
+  if (!RUNTIME_VERSION.test(hash)) {
     throw new EngineBacktestError({
       type: "runtime",
       subtype: "runtime_manifest_invalid",
@@ -150,7 +151,26 @@ export function parseEngineBacktestBlobManifest(
     passivbotKernel,
     passivbotKernelModule,
     nativePrograms: readNativePrograms(record.native),
+    ...(record.sha256 === undefined ? {} : { sha256: readDigests(record.sha256) }),
   };
+}
+
+function readDigests(value: unknown): Record<BlobRuntimeFileKey, string> {
+  const digests = (value ?? {}) as Record<string, unknown>;
+  const keys = Object.keys(BLOB_RUNTIME_FILES) as BlobRuntimeFileKey[];
+  return Object.fromEntries(
+    keys.map((key) => {
+      const digest = readRequiredString(digests[key], `sha256.${key}`);
+      if (!/^[0-9a-f]{64}$/.test(digest)) {
+        throw new EngineBacktestError({
+          type: "runtime",
+          subtype: "runtime_manifest_invalid",
+          message: `Backtest runtime manifest sha256.${key} is not a SHA-256.`,
+        });
+      }
+      return [key, digest];
+    })
+  ) as Record<BlobRuntimeFileKey, string>;
 }
 
 /** Message format this CLI speaks with the program. */
@@ -179,34 +199,84 @@ function readNativePrograms(
   );
 }
 
+/**
+ * The current release. When the service cannot be reached, the last answer it
+ * gave is used, so that backtests keep working without a connection.
+ */
 export async function fetchRuntimeManifest(
   env: NodeJS.ProcessEnv = process.env,
   hooks?: FetchRuntimeHooks
 ): Promise<EngineBacktestBlobManifest> {
-  const fetchImpl = hooks?.fetch ?? fetch;
   const manifestUrl = resolveBacktestWasmManifestUrl(env);
-  let response: Response;
+  const savedCopy = join(
+    resolveRuntimeCacheRoot(env),
+    `manifest-${sha256(Buffer.from(manifestUrl)).slice(0, 16)}.json`
+  );
+  let body: unknown;
   try {
-    response = await fetchImpl(manifestUrl, { cache: "no-cache" });
+    body = await requestManifest(manifestUrl, hooks?.fetch ?? fetch);
   } catch (error) {
+    const saved = await readJsonFile<{ savedAt: string; body: unknown }>(savedCopy);
+    if (!saved) throw error;
+    return { ...readManifest(saved.body, env), savedAt: saved.savedAt };
+  }
+  const manifest = readManifest(body, env);
+  await keepJsonFile(savedCopy, { savedAt: new Date().toISOString(), body });
+  return manifest;
+}
+
+async function requestManifest(
+  manifestUrl: string,
+  fetchImpl: typeof fetch
+): Promise<unknown> {
+  let reason: string;
+  try {
+    const response = await fetchImpl(manifestUrl, {
+      cache: "no-cache",
+      signal: AbortSignal.timeout(MANIFEST_TIMEOUT_MS),
+    });
+    if (response.ok) return await response.json();
+    reason = `HTTP ${response.status}`;
+  } catch (error) {
+    reason = errorText(error);
+  }
+  throw new EngineBacktestError({
+    type: "runtime",
+    subtype: "runtime_manifest_unavailable",
+    message: `Backtest runtime manifest unavailable (${reason}).`,
+    hint: "The first backtest needs access to the Engine runtime discovery API; later ones also run without it. For a local Engine build set ALPHAFOX_USE_LOCAL_BACKTEST=1.",
+    details: { manifestUrl },
+  });
+}
+
+/**
+ * The files of a release are programs that run on this computer, so they may
+ * only come from our own hosts, whatever the release service answers. Someone
+ * who names another service with the environment variable also chooses its hosts.
+ */
+function readManifest(
+  body: unknown,
+  env: NodeJS.ProcessEnv
+): EngineBacktestBlobManifest {
+  const manifest = parseEngineBacktestBlobManifest(body);
+  if (env.ALPHAFOX_BACKTEST_WASM_MANIFEST_URL?.trim()) return manifest;
+  const urls = [
+    ...(Object.keys(BLOB_RUNTIME_FILES) as BlobRuntimeFileKey[]).map(
+      (key) => manifest[key]
+    ),
+    ...Object.values(manifest.nativePrograms).map((program) => program.url),
+  ];
+  const foreign = urls.find(
+    (url) => !new URL(url).hostname.endsWith(".alphafox.app")
+  );
+  if (foreign) {
     throw new EngineBacktestError({
       type: "runtime",
-      subtype: "runtime_manifest_unavailable",
-      message: `Cannot load backtest runtime manifest: ${error instanceof Error ? error.message : String(error)}`,
-      hint: "Check network access to the Engine runtime discovery API, or set ALPHAFOX_USE_LOCAL_BACKTEST=1 with a local Engine build.",
-      details: { manifestUrl },
+      subtype: "runtime_host_refused",
+      message: `Backtest runtime manifest points to another host: ${foreign}`,
     });
   }
-  if (!response.ok) {
-    throw new EngineBacktestError({
-      type: "runtime",
-      subtype: "runtime_manifest_unavailable",
-      message: `Backtest runtime manifest unavailable (HTTP ${response.status}).`,
-      hint: "Check network access to the Engine runtime discovery API, or set ALPHAFOX_USE_LOCAL_BACKTEST=1 with a local Engine build.",
-      details: { manifestUrl, status: response.status },
-    });
-  }
-  return parseEngineBacktestBlobManifest(await response.json());
+  return manifest;
 }
 
 export async function ensureBlobRuntime(
@@ -218,137 +288,90 @@ export async function ensureBlobRuntime(
   readonly directory: string;
   readonly nodeEntry: string;
 }> {
-  const fetchImpl = hooks?.fetch ?? fetch;
   const manifest = knownManifest ?? (await fetchRuntimeManifest(env, hooks));
-  const directory = hooks?.cacheDir ?? resolveRuntimeCacheDir(manifest.hash, env);
-  if (await runtimeMatchesHash(directory, manifest.hash)) {
-    return {
-      manifest,
-      directory,
-      nodeEntry: join(directory, BLOB_RUNTIME_FILES.node),
-    };
-  }
+  const root = resolveRuntimeCacheRoot(env);
+  const directory = hooks?.cacheDir ?? join(root, manifest.hash);
+  const ready = {
+    manifest,
+    directory,
+    nodeEntry: join(directory, BLOB_RUNTIME_FILES.node),
+  };
+  if (matchesRelease(await readRuntimeFiles(directory), manifest)) return ready;
 
-  await mkdir(dirname(directory), { recursive: true });
-  let actualHash = "";
+  const keys = Object.keys(BLOB_RUNTIME_FILES) as BlobRuntimeFileKey[];
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const staging = `${directory}.${process.pid}.${randomUUID()}.tmp`;
-    await mkdir(staging, { recursive: true });
-    try {
-      for (const key of Object.keys(BLOB_RUNTIME_FILES) as BlobRuntimeFileKey[]) {
-        await downloadFile(
-          fetchImpl,
-          manifest[key],
-          join(staging, BLOB_RUNTIME_FILES[key])
-        );
-      }
-      if (!(await allRuntimeFilesExist(staging))) {
-        continue;
-      }
-      actualHash = await hashBlobRuntime(staging);
-      if (actualHash !== manifest.hash) {
-        continue;
-      }
+    const files = Object.fromEntries(
+      await Promise.all(
+        keys.map(async (key) => [
+          key,
+          await download(manifest[key], { fetch: hooks?.fetch }),
+        ])
+      )
+    ) as RuntimeFiles;
+    if (!matchesRelease(files, manifest)) continue;
 
+    const staging = `${directory}.${process.pid}.${randomUUID()}.tmp`;
+    try {
+      await mkdir(staging, { recursive: true });
       await mkdir(directory, { recursive: true });
-      for (const fileName of Object.values(BLOB_RUNTIME_FILES)) {
-        await rename(join(staging, fileName), join(directory, fileName));
-      }
-      if (await runtimeMatchesHash(directory, manifest.hash)) {
-        return {
-          manifest,
-          directory,
-          nodeEntry: join(directory, BLOB_RUNTIME_FILES.node),
-        };
+      for (const key of keys) {
+        const name = BLOB_RUNTIME_FILES[key];
+        await writeFile(join(staging, name), files[key]);
+        await rename(join(staging, name), join(directory, name));
       }
     } finally {
       await rm(staging, { force: true, recursive: true });
     }
+    if (!hooks?.cacheDir) await pruneVersions(root, RUNTIME_VERSION, 2);
+    return ready;
   }
   throw new EngineBacktestError({
     type: "runtime",
     subtype: "runtime_integrity_failed",
-    message: `Backtest runtime hash mismatch: expected ${manifest.hash}, received ${actualHash}.`,
+    message: `The downloaded backtest runtime differs from release ${manifest.hash}.`,
     hint: "Retry the download; no unverified runtime was cached.",
-    details: { expectedHash: manifest.hash, actualHash, directory },
+    details: { expectedHash: manifest.hash, directory },
   });
 }
 
-async function runtimeMatchesHash(
-  directory: string,
-  expectedHash: string
-): Promise<boolean> {
-  if (!(await allRuntimeFilesExist(directory))) {
-    return false;
-  }
-  try {
-    return (await hashBlobRuntime(directory)) === expectedHash;
-  } catch {
-    return false;
-  }
-}
+type RuntimeFiles = Record<BlobRuntimeFileKey, Buffer>;
 
-async function allRuntimeFilesExist(directory: string): Promise<boolean> {
-  return (
-    await Promise.all(
-      Object.values(BLOB_RUNTIME_FILES).map((fileName) =>
-        fileExists(join(directory, fileName))
+async function readRuntimeFiles(
+  directory: string
+): Promise<RuntimeFiles | undefined> {
+  try {
+    return Object.fromEntries(
+      await Promise.all(
+        Object.entries(BLOB_RUNTIME_FILES).map(async ([key, name]) => [
+          key,
+          await readFile(join(directory, name)),
+        ])
       )
-    )
-  ).every(Boolean);
-}
-
-async function downloadFile(
-  fetchImpl: typeof fetch,
-  url: string,
-  target: string
-): Promise<void> {
-  let response: Response;
-  try {
-    response = await fetchImpl(url);
-  } catch (error) {
-    throw new EngineBacktestError({
-      type: "runtime",
-      subtype: "runtime_download_failed",
-      message: `Cannot download backtest runtime ${url}: ${error instanceof Error ? error.message : String(error)}`,
-    });
-  }
-  if (!response.ok || !response.body) {
-    throw new EngineBacktestError({
-      type: "runtime",
-      subtype: "runtime_download_failed",
-      message: `Backtest runtime file unavailable (${url} HTTP ${response.status}).`,
-    });
-  }
-  const tmp = `${target}.${process.pid}.${randomUUID()}.tmp`;
-  try {
-    await pipeline(
-      Readable.fromWeb(response.body as NodeReadableStream),
-      createWriteStream(tmp)
-    );
-    await rename(tmp, target);
-  } finally {
-    await rm(tmp, { force: true });
-  }
-}
-
-async function hashBlobRuntime(directory: string): Promise<string> {
-  const digest = createHash("sha256");
-  for (const fileName of HASHED_BLOB_RUNTIME_FILES) {
-    for await (const chunk of createReadStream(join(directory, fileName))) {
-      digest.update(chunk);
-    }
-  }
-  return digest.digest("hex").slice(0, 16);
-}
-
-async function fileExists(path: string): Promise<boolean> {
-  try {
-    const info = await stat(path);
-    return info.isFile() && info.size > 0;
+    ) as RuntimeFiles;
   } catch {
-    return false;
+    return undefined;
   }
+}
+
+/** Also true for older releases, whose manifest has one short hash of all files. */
+function matchesRelease(
+  files: RuntimeFiles | undefined,
+  manifest: EngineBacktestBlobManifest
+): boolean {
+  if (!files) return false;
+  const digests = manifest.sha256;
+  if (digests) {
+    return (Object.keys(digests) as BlobRuntimeFileKey[]).every(
+      (key) => sha256(files[key]) === digests[key]
+    );
+  }
+  const all = createHash("sha256");
+  for (const key of HASHED_RUNTIME_FILES) all.update(files[key]);
+  return all.digest("hex").slice(0, 16) === manifest.hash;
+}
+
+function sha256(data: Buffer): string {
+  return createHash("sha256").update(data).digest("hex");
 }
 
 function readRequiredHttps(value: unknown, field: string): string {

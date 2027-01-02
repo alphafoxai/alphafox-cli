@@ -71,16 +71,14 @@ describe("cli launch", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it("keeps version JSON clean when a recent update check is already cached", () => {
+  it("keeps version JSON clean while it announces an update on stderr", () => {
     const root = mkdtempSync(join(tmpdir(), "alphafox-cli-update-cache-"));
     writeFileSync(
       join(root, "update-check.json"),
       JSON.stringify({
         schemaVersion: 1,
         checkedAt: new Date().toISOString(),
-        currentVersion: "0.3.5",
-        latestVersion: "0.3.6",
-        updateAvailable: true,
+        latestVersion: "99.0.0",
       })
     );
     const r = run(["version"], {
@@ -91,7 +89,7 @@ describe("cli launch", () => {
     const json = JSON.parse(r.stdout);
     assert.equal(json.ok, true);
     assert.equal(json.data.name, "alphafox");
-    assert.equal(r.stderr.includes("update available"), false);
+    assert.match(r.stderr, /update available: .* -> 99\.0\.0/);
     rmSync(root, { recursive: true, force: true });
   });
 

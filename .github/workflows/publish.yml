@@ -43,8 +43,9 @@ jobs:
       - name: SBOM
         run: node scripts/generate-sbom.mjs
 
-      - name: Audit runtime (critical)
-        run: pnpm audit --prod --audit-level=critical
+      # Not only --prod: the build packs parts of ccxt, a development dependency.
+      - name: Audit dependencies (critical)
+        run: pnpm audit --audit-level critical
 
       - name: Verify tag matches package.json
         run: |

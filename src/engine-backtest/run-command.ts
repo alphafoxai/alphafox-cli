@@ -6,13 +6,11 @@ import { writeSuccess } from "../envelope";
 import { apiRequest as defaultApiRequest } from "../http/client";
 import { loadTokens } from "../keychain/store";
 import { BacktestAccount, missingExperiment, type ApiRequest } from "./api";
-import {
-  requireTapeCoverageIssues,
-  summarizeTapeCoverageNotice,
-} from "./coverage-notice";
-import { EngineBacktestError, isEngineBacktestError } from "./errors";
+import { summarizeTapeCoverageNotice } from "./coverage-notice";
+import { EngineBacktestError } from "./errors";
 import { computeHoldBenchmark, holdFigures } from "./hold-benchmark";
 import { loadEngineBacktestConfig } from "./load-config";
+import { loadBacktestTape } from "./load-tape";
 import { prepareEngineBacktestConfig } from "./web-ui-config-defaults";
 import {
   ENGINE_BACKTEST_RUN_USAGE,
@@ -26,9 +24,7 @@ import {
   DEFAULT_EXECUTION_MODEL,
   experimentPageUrl,
 } from "./persist";
-import { resolveTapeCacheDir } from "../cache/paths";
 import {
-  ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
   mapPreparedTapeError,
   prepareWorkerTape,
   releaseWorkerTape,
@@ -37,9 +33,8 @@ import {
 import { createProgressEmitter } from "./progress";
 import { runReport, sweepReport } from "./report";
 import { resolveStrategyDefinition } from "./strategy-definition";
-import { mergeReplayTimeframeWithPlan } from "./replay-timeframe";
 import type { ResolvePackageHooks } from "./resolve-packages";
-import { openBacktest, resolveExchange, tapeLoadOptions } from "./runtime";
+import { openBacktest, resolveExchange } from "./runtime";
 import type {
   BacktestRunnerModule,
   BacktestWasmModule,
@@ -49,8 +44,6 @@ import type {
   EngineBacktestRunSuccess,
   EngineBacktestScenario,
   SubscriptionTier,
-  TapeLoadProgress,
-  TapeLoadResult,
 } from "./types";
 
 export { loadConfigValue } from "./load-config";
@@ -186,58 +179,15 @@ export async function executeEngineBacktestRun(
 
     const exchange = resolveExchange(runner, args.exchange);
 
-    const replayPlan = mergeReplayTimeframeWithPlan({
-      replayTimeframe: args.replayTimeframe,
-      planTimeframes: plan.timeframes,
-      seriesRequirements: plan.seriesRequirements,
-      symbols: plan.symbols,
+    const { tapeResult, note: dataNote } = await loadBacktestTape({
+      runner,
+      exchange,
+      plan,
+      args,
+      range: args.range,
+      env,
+      emitProgress,
     });
-
-    let tapeResult: TapeLoadResult;
-    try {
-      tapeResult = await runner.loadTape(
-        {
-          exchangeId: exchange.id,
-          exchange,
-          symbols: plan.symbols,
-          baseTimeframe: replayPlan.baseTimeframe,
-          timeframes: replayPlan.timeframes,
-          seriesRequirements: replayPlan.seriesRequirements,
-          needsFunding: plan.needsFunding,
-          auxiliaryDataRequirements: plan.auxiliaryDataRequirements,
-          fromMs: args.range.fromMs,
-          toMs: args.range.toMs,
-          dataQualityMode: args.dataQualityMode,
-          cacheDir: resolveTapeCacheDir(env),
-          seriesConcurrency: ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
-          onProgress: (progress: TapeLoadProgress) => {
-            emitProgress(
-              progress.stage || "tape",
-              progress.fraction,
-              progress.detail
-            );
-          },
-        },
-        tapeLoadOptions()
-      );
-    } catch (err) {
-      if (isEngineBacktestError(err)) throw err;
-      const issues =
-        err && typeof err === "object" && "issues" in err
-          ? (err as { issues: unknown }).issues
-          : undefined;
-      throw new EngineBacktestError({
-        type: "runtime",
-        subtype: issues ? "tape_unavailable" : "tape_load_failed",
-        message: err instanceof Error ? err.message : String(err),
-        details: issues ? { issues } : undefined,
-      });
-    }
-    tapeResult = {
-      ...tapeResult,
-      coverageIssues: requireTapeCoverageIssues(tapeResult.coverageIssues),
-    };
-
     const hold = computeHoldBenchmark(tapeResult, args.range);
 
     const runId = mintId();
@@ -317,7 +267,7 @@ export async function executeEngineBacktestRun(
       hold: holdFigures(hold),
       engineVersion,
       runtime: runtime.kind,
-      runtimeNote: runtime.note,
+      notes: [...runtime.notes, ...(dataNote ? [dataNote] : [])],
       definitionId: args.definitionId,
       exchange: exchange.id,
       symbols: plan.symbols,

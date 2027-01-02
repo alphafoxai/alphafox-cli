@@ -26,3 +26,10 @@ export function useProxyFromEnv(env: NodeJS.ProcessEnv = process.env): void {
 export function fetchUsesEnvProxy(): boolean {
   return active;
 }
+
+/** Includes HTTP_PROXY, which the exchange clients also use for HTTPS. */
+export function envProxyConfigured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return [env.HTTPS_PROXY, env.https_proxy, env.HTTP_PROXY, env.http_proxy].some(
+    (value) => Boolean(value?.trim())
+  );
+}

@@ -11,6 +11,7 @@ import {
   summarizeTapeCoverageNotice,
 } from "./coverage-notice";
 import { EngineBacktestError, isEngineBacktestError } from "./errors";
+import { computeHoldBenchmark, holdFigures } from "./hold-benchmark";
 import { loadEngineBacktestConfig } from "./load-config";
 import { prepareEngineBacktestConfig } from "./web-ui-config-defaults";
 import {
@@ -49,6 +50,7 @@ import type {
   EngineBacktestScenario,
   SubscriptionTier,
   TapeLoadProgress,
+  TapeLoadResult,
 } from "./types";
 
 export { loadConfigValue } from "./load-config";
@@ -191,7 +193,7 @@ export async function executeEngineBacktestRun(
       symbols: plan.symbols,
     });
 
-    let tapeResult;
+    let tapeResult: TapeLoadResult;
     try {
       tapeResult = await runner.loadTape(
         {
@@ -235,6 +237,8 @@ export async function executeEngineBacktestRun(
       ...tapeResult,
       coverageIssues: requireTapeCoverageIssues(tapeResult.coverageIssues),
     };
+
+    const hold = computeHoldBenchmark(tapeResult, args.range);
 
     const runId = mintId();
     const executionModel = {
@@ -297,6 +301,7 @@ export async function executeEngineBacktestRun(
         engineVersion,
         equityCurve: result.equityCurve,
         fundingIncomplete,
+        hold,
         coverageIssues: tapeResult.coverageIssues,
         orders: result.orders,
         openPositions: result.openPositions,
@@ -309,6 +314,7 @@ export async function executeEngineBacktestRun(
       metrics: result.metrics,
       warnings,
       fundingIncomplete,
+      hold: holdFigures(hold),
       engineVersion,
       runtime: runtime.kind,
       runtimeNote: runtime.note,
@@ -370,6 +376,9 @@ export function engineBacktestHelpData(command?: "run" | "sweep"): {
       "Do not pass --token; use alphafox auth login",
       "--range takes two dates or a length that ends yesterday (UTC): 30d, 8w, 6mo, 1y. --initial-equity defaults to 10000.",
       "--no-persist needs no account and no --experiment.",
+      "data.hold is what the same capital made by buying the markets on the first day and keeping them, without leverage, fees or funding.",
+      "sweep ranks by return divided by max drawdown. From 6 days on, the first two thirds of the days set the ranking and the last third only checks it (metrics.selection and metrics.validation, data.check).",
+      "sweep runs up to 8 combinations at once on Pro and one at a time on other plans. Without --concurrency it takes what this computer can handle.",
       "--replay-timeframe defaults to 1m (min 1m). Indicator series still download their native plan timeframes.",
       "Raw Engine logs, including per-trade output, are hidden by default. Use --verbose to forward them.",
       "--data-quality defaults to basic: hard tape failures still stop, soft gaps finish the run and appear as coverageNotice (prefix_gap less severe, internal_gap more severe). Use --data-quality strict to fail on any gap.",

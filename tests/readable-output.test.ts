@@ -232,36 +232,60 @@ describe("backtest report", () => {
       },
       warnings: ["funding history missing for BTC"],
       fundingIncomplete: true,
+      hold: { returnPct: 3.2, maxDrawdownPct: 8 },
       runtimeNote: "slower runtime",
     } satisfies EngineBacktestRunSuccess);
     for (const part of [
       /^Backtest finished · grid · BTC\/USDT:USDT/, /Return +\+12\.3[45]% {2}\(\+1,234\.50\)/, /10,000\.00 → 11,234\.50/,
-      /Funding +-3\.20/, /Fees +-12\.00/, /was liquidated/, /funding history is missing/, /• slower runtime/, /Not saved/,
+      /Funding +-3\.20/, /Buy and hold +\+3\.20%, max drawdown 8\.00%/, /Fees +-12\.00/, /was liquidated/, /funding history is missing/, /• slower runtime/, /Not saved/,
     ]) assert.match(text, part);
   });
 
-  it("lists the best combinations, liquidated ones last", () => {
-    const point = (value: number, returnPct: number, liquidationCount = 0) => ({
-      coordinate: { values: [value] },
+  it("lists the first places with their check, and says what the ranking is worth", () => {
+    const point = (value: number, rank: number, returnPct: number) => ({
+      rank,
+      coordinate: { values: [value, 1] },
       status: "ok" as const,
       metrics: {
-        returnPct, liquidationCount, maxDrawdownPct: 1, sharpeRatio: 1, winRatePct: 50, netPnl: 1, finalEquity: 1, tradeCount: 1,
+        returnPct, liquidationCount: 0, maxDrawdownPct: 1, sharpeRatio: 1, winRatePct: 50, netPnl: 1, finalEquity: 1, tradeCount: 1,
+        selection: { returnPct: 7, maxDrawdownPct: 1, liquidated: false },
+        validation: { returnPct: -100, maxDrawdownPct: 100, liquidated: true },
       },
     });
-    const points = [point(1, 5), point(2, 90, 1), ...Array.from({ length: 12 }, (_, i) => point(10 + i, 10 + i))];
-    const text = sweepReport({
+    const points = Array.from({ length: 12 }, (_, i) => point(10 + i, i + 1, 30 - i));
+    const success = {
       ...common,
-      mode: "range", searchMode: "standard", requestedCombinationCount: 14, sampled: false, combinationCount: 14,
-      successfulCount: 14, failedCount: 0, liquidatedCount: 1, elapsedMs: 1_500, best: null, points,
-      axes: [{ path: ["strategy", "spacing"], current: 1, values: [1] }],
+      mode: "range", searchMode: "standard", requestedCombinationCount: 12, sampled: false, combinationCount: 12,
+      successfulCount: 12, failedCount: 0, liquidatedCount: 0, elapsedMs: 1_500, best: null, points, concurrency: 1,
+      axes: [
+        { path: ["a", "spacing", "value"], current: 1, values: [1] },
+        { path: ["a", "size", "value"], current: 1, values: [1] },
+      ],
+      split: {
+        validationFromMs: 1, selectionStart: "2026-12-01", selectionEnd: "2026-12-21", selectionDays: 21,
+        validationStart: "2026-12-22", validationEnd: "2026-12-31", validationDays: 10,
+      },
+      check: { places: 10, profitable: 4 },
+      fragileAxis: "a.spacing.value",
+      inertAxes: ["a.size.value"],
+      hold: { returnPct: -3, maxDrawdownPct: 8 },
+      fundingIncomplete: true,
       experimentUrl: "https://example.test/x",
       persisted: true,
-    } satisfies EngineBacktestSweepSuccess);
+    } satisfies EngineBacktestSweepSuccess;
+    const text = sweepReport(success);
     const lines = text.split("\n");
-    assert.match(lines[3]!, /^spacing {2} +Return/);
-    assert.match(lines[5]!, /^ +21 +\+21\.00%/);
-    assert.equal(text.includes("+90.00%"), false);
-    assert.match(text, /The first 10\./);
+    assert.match(lines[2]!, /of the first 21 days \(2026-12-01 to 2026-12-21\)\. The last 10 days .* only check it/);
+    assert.match(lines[4]!, /^Place +spacing\.value +size\.value +Ranking return +Check return +Whole return/);
+    assert.match(lines[6]!, /^ +1 +10 +1 +\+7\.00% +liquidated +\+30\.00%/);
+    assert.equal(text.includes("+20.00%"), false);
+    for (const part of [
+      /The first 10\./, /Buy and hold: -3\.00%, max drawdown 8\.00%/, /4 of the first 10 places made money/,
+      /Moving spacing\.value to the next value changes the result a lot/, /size\.value changed nothing/, /funding history is missing/,
+    ]) assert.match(text, part);
+    const unchecked = sweepReport({ ...success, split: null, check: null });
+    assert.match(unchecked, /of the whole range\. No days were kept back/);
+    assert.equal(unchecked.includes("Check return"), false);
     assert.match(text, /Saved: https:\/\/example\.test\/x/);
   });
 });

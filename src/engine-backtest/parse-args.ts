@@ -6,7 +6,7 @@ import {
   isEngineBacktestReplayTimeframe,
   type EngineBacktestReplayTimeframe,
 } from "./replay-timeframe";
-import { DEFAULT_SWEEP_CONCURRENCY } from "./sweep-kernel";
+import { MAX_SWEEP_CONCURRENCY } from "./sweep-kernel";
 import {
   DEFAULT_DATA_QUALITY_MODE,
   type DataQualityMode,
@@ -23,7 +23,7 @@ const DAY_MS = 86_400_000;
 /** What the website starts with. */
 const DEFAULT_INITIAL_EQUITY = 10_000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const TIERS = new Set<SubscriptionTier>(["free", "pro", "pro_max"]);
+const TIERS = new Set<SubscriptionTier>(["free", "lite", "pro", "pro_max"]);
 const DATA_QUALITY = new Set<DataQualityMode>(["strict", "basic"]);
 const PRICE_PATHS = new Set(["ohlc_path_4", "close_only"]);
 
@@ -34,7 +34,7 @@ export const ENGINE_BACKTEST_RUN_USAGE = [
 ];
 
 export const ENGINE_BACKTEST_SWEEP_USAGE = [
-  "alphafox engine-backtest sweep --definition <id> --config @file.json --axes @axes.json --exchange <id> --range 30d --no-persist [--mode neighborhood|range] [--search-mode standard|fast] [--concurrency N] [--verbose]",
+  "alphafox engine-backtest sweep --definition <id> --config @file.json --axes @axes.json --exchange <id> --range 30d --no-persist [--mode neighborhood|range] [--search-mode standard|fast] [--concurrency 1-8] [--verbose]",
   "alphafox engine-backtest sweep --experiment <uuid> --definition <id> --config @file.json --axes @axes.json --exchange <id> --range YYYY-MM-DD..YYYY-MM-DD",
 ];
 
@@ -279,7 +279,7 @@ export function parseEngineBacktestRunArgs(
       case "--tier": {
         const raw = read().trim() as SubscriptionTier;
         if (!TIERS.has(raw)) {
-          usage("--tier must be free|pro|pro_max", "invalid_tier");
+          usage("--tier must be free|lite|pro|pro_max", "invalid_tier");
         }
         tier = raw;
         break;
@@ -398,7 +398,7 @@ export function parseEngineBacktestSweepArgs(
   let axesRaw: string | undefined;
   let mode: SweepMode = "neighborhood";
   let searchMode: SweepSearchMode = "standard";
-  let concurrency = DEFAULT_SWEEP_CONCURRENCY;
+  let concurrency: number | undefined;
   let help = false;
   const rest: string[] = [];
 
@@ -447,9 +447,9 @@ export function parseEngineBacktestSweepArgs(
     }
     if (flag === "--concurrency") {
       const n = Number(read());
-      if (!Number.isInteger(n) || n < 1) {
+      if (!Number.isInteger(n) || n < 1 || n > MAX_SWEEP_CONCURRENCY) {
         usage(
-          "--concurrency must be a positive integer",
+          `--concurrency must be a whole number from 1 to ${MAX_SWEEP_CONCURRENCY}`,
           "invalid_concurrency",
           ENGINE_BACKTEST_SWEEP_USAGE[0]
         );

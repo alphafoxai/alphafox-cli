@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { availableParallelism } from "node:os";
 
 import { resolveProfile, type ProfileName } from "../config/profiles";
 import { apiRequest as defaultApiRequest } from "../http/client";
@@ -10,6 +11,8 @@ import {
   summarizeTapeCoverageNotice,
 } from "./coverage-notice";
 import { EngineBacktestError, isEngineBacktestError } from "./errors";
+import { hasFundingGap } from "./funding-gap";
+import { computeHoldBenchmark, holdFigures } from "./hold-benchmark";
 import { loadConfigValue, loadEngineBacktestConfig } from "./load-config";
 import { prepareEngineBacktestConfig } from "./web-ui-config-defaults";
 import { parseSweepAxesDocument } from "./parse-axes";
@@ -42,6 +45,8 @@ import type {
   EngineBacktestRunDeps,
 } from "./run-command";
 import {
+  DEFAULT_SWEEP_CONCURRENCY,
+  MAX_SWEEP_CONCURRENCY,
   applySweepCoordinate,
   extractSweepMetrics,
   planSweep,
@@ -52,11 +57,13 @@ import {
   type SweepPlan,
   type SweepPoint,
 } from "./sweep-kernel";
+import { rankSweep } from "./sweep-ranking";
+import { resolveSweepSplit } from "./sweep-split";
 import type {
   BacktestClientLike,
   BacktestRunnerModule,
+  EngineBacktestBatchPointResult,
   EngineBacktestBatchRequest,
-  EngineBacktestMetrics,
   EngineBacktestPlan,
   EngineBacktestScenario,
   EngineBacktestSeriesRequirement,
@@ -178,8 +185,9 @@ export async function executeEngineBacktestSweep(
       : (args.tier ?? "pro");
     const concurrency = resolveSweepConcurrency({
       subscriptionTier,
-      requested: args.concurrency,
+      requested: args.concurrency ?? defaultConcurrency(runtime.kind),
     });
+    const plannedSplit = resolveSweepSplit(args.range);
     const coarsePlan = planSweep({
       axes: axisInputs,
       searchMode: args.searchMode,
@@ -290,6 +298,7 @@ export async function executeEngineBacktestSweep(
     }
     emitProgress("tape", 1);
 
+    const hold = computeHoldBenchmark(tapeResult, args.range);
     const clients = await runtime.clients(concurrency);
 
     const executionModel = {
@@ -335,6 +344,7 @@ export async function executeEngineBacktestSweep(
         subscriptionTier,
         initialEquity: args.initialEquity!,
         executionModel,
+        validationFromMs: plannedSplit?.validationFromMs,
         mintId,
         maxVariantsPerBatch,
         onProgress: (done, points) => {
@@ -390,7 +400,17 @@ export async function executeEngineBacktestSweep(
       (typeof client.version === "function"
         ? (await client.version()).trim()
         : "") || "node-wasm";
-    const best = selectBestNonLiquidatedPoint(sweepPoints);
+    // An older runtime ignores the split; its figures cover the whole range.
+    const split = sweepPoints.some((point) => point.metrics?.selection)
+      ? plannedSplit
+      : null;
+    const ranking = rankSweep(sweepPoints, coarsePlan.axes);
+    const best = ranking.best
+      ? {
+          coordinate: ranking.best.coordinate,
+          returnPct: ranking.best.metrics.returnPct,
+        }
+      : null;
     const successful = sweepPoints.filter((point) => point.status === "ok");
     const elapsedMs = Math.max(0, (deps.now ?? Date.now)() - startedAt);
     const sampled =
@@ -442,7 +462,8 @@ export async function executeEngineBacktestSweep(
         concurrency,
         requestedCombinationCount: standardPlan.requestedCombinationCount,
         sampled,
-        points: sweepPoints,
+        validationFromMs: split?.validationFromMs,
+        points: ranking.points,
         successfulCount: successful.length,
         failedCount: sweepPoints.length - successful.length,
         liquidatedCount: successful.filter(
@@ -472,14 +493,21 @@ export async function executeEngineBacktestSweep(
         (point) => (point.metrics?.liquidationCount ?? 0) > 0
       ).length,
       elapsedMs,
+      concurrency,
       best: best
         ? {
-            coordinate: best.coordinate,
-            returnPct: best.returnPct,
+            rank: ranking.best!.rank!,
+            ...best,
             config: applySweepCoordinate(config, coarsePlan.axes, best.coordinate),
           }
         : null,
-      points: sweepPoints,
+      split,
+      check: split ? ranking.check : null,
+      fragileAxis: ranking.fragileAxis,
+      inertAxes: ranking.inertAxes,
+      points: ranking.points,
+      hold: holdFigures(hold),
+      fundingIncomplete: hasFundingGap(tapeResult.tape),
       engineVersion,
       runtime: runtime.kind,
       runtimeNote: runtime.note,
@@ -502,6 +530,16 @@ export async function executeEngineBacktestSweep(
     emitProgress.end();
     runtime.close();
   }
+}
+
+/**
+ * The native program runs all combinations on one copy of the candles, so the
+ * processor sets the limit. Each WASM worker has its own copy.
+ */
+function defaultConcurrency(runtime: "native" | "wasm"): number {
+  return runtime === "native"
+    ? Math.min(MAX_SWEEP_CONCURRENCY, Math.max(1, availableParallelism() - 1))
+    : DEFAULT_SWEEP_CONCURRENCY;
 }
 
 async function planCoordinate(input: {
@@ -595,6 +633,9 @@ async function runPreparedBatch(
       runId: scenario.runId,
       config: scenario.trader.config,
     })),
+    ...(input.validationFromMs === undefined
+      ? {}
+      : { validationFromMs: input.validationFromMs }),
     tape: input.tape,
   };
   const result = await client.runPreparedBacktestBatch(handle, batch);
@@ -623,6 +664,7 @@ interface SweepBatchInput {
   readonly subscriptionTier: SubscriptionTier;
   readonly initialEquity: number;
   readonly executionModel: EngineBacktestScenario["executionModel"];
+  readonly validationFromMs: number | undefined;
   readonly mintId: () => string;
   readonly maxVariantsPerBatch: number;
   readonly onProgress: (done: number, points: readonly SweepPoint[]) => void;
@@ -689,17 +731,17 @@ async function executeSweepBatches(
 
 function readBatchPoint(
   coordinate: SweepCoordinate,
-  point: {
-    readonly status: "completed" | "failed";
-    readonly metrics: EngineBacktestMetrics;
-    readonly errors?: Array<{ readonly message: string }>;
-  }
+  point: EngineBacktestBatchPointResult
 ): SweepPoint {
   if (point.status === "completed") {
     return {
       coordinate,
       status: "ok",
-      metrics: extractSweepMetrics(point.metrics),
+      metrics: extractSweepMetrics({
+        ...point.metrics,
+        selection: point.selection,
+        validation: point.validation,
+      }),
     };
   }
   return {

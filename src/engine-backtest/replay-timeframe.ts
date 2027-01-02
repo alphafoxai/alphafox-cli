@@ -15,6 +15,20 @@ export type EngineBacktestReplayTimeframe =
 
 export const ENGINE_BACKTEST_DEFAULT_REPLAY_TIMEFRAME = "1m";
 
+const MINUTES: Record<EngineBacktestReplayTimeframe, number> = {
+  "1m": 1,
+  "3m": 3,
+  "5m": 5,
+  "15m": 15,
+  "30m": 30,
+  "1h": 60,
+  "4h": 240,
+};
+
+export function replayTimeframeMs(value: string): number {
+  return MINUTES[parseReplayTimeframe(value)] * 60_000;
+}
+
 export function isEngineBacktestReplayTimeframe(
   value: string
 ): value is EngineBacktestReplayTimeframe {

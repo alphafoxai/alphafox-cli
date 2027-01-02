@@ -1,8 +1,7 @@
 /**
- * Pure Sweep domain kernel shared with alphafox-web.
- * Copied from alphafox-web/features/engine-backtest/domain/sweep-kernel.
- * Keep this folder and the matching tests/sweep-kernel.*.test.ts aligned
- * with the Web copy. No DOM, IndexedDB, React, or WASM host dependencies.
+ * Pure Sweep domain kernel shared by Web and CLI.
+ * alphafox-cli vendors this folder at src/engine-backtest/sweep-kernel.
+ * No DOM, IndexedDB, React, or WASM host dependencies.
  */
 export {
   DEFAULT_SWEEP_CONCURRENCY,
@@ -27,7 +26,9 @@ export {
 export {
   analyzeSweepIsland,
   extractSweepMetrics,
+  rankingStretch,
   resolveIslandRiskLevel,
+  scoreSweepPoint,
   selectBestNonLiquidatedPoint,
 } from "./results";
 export {
@@ -50,6 +51,7 @@ export type {
   SweepMetricsSource,
   SweepPoint,
   SweepPointMetrics,
+  SweepStretchMetrics,
 } from "./results";
 export type {
   SweepAxisInput,

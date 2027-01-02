@@ -1,5 +1,11 @@
 import type { SweepSubscriptionTier } from "./types";
 
+/**
+ * Keep these numbers identical to `domains/engine-backtest-sweep-caps.ts`.
+ * This file stays self-contained so alphafox-cli can vendor the kernel folder.
+ * `tests/engine-backtest-sweep-caps-parity.test.ts` fails if the copies drift.
+ */
+
 /** Free tier max simultaneous sweep parameters. */
 export const FREE_MAX_SWEEP_PARAMS = 5;
 /** Free combination cap (downsample above this). */

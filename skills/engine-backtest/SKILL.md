@@ -62,9 +62,11 @@ alphafox engine-backtest run \
 
 Funding is settled in every run, as on the website: `metrics.fundingPnl` is negative when the strategy paid. `fundingIncomplete: true` means that part of the history was missing; the affected symbols are in `warnings`. Say so when you report the result.
 
-Also valid: `--from` / `--to` instead of `--range`. `--create-experiment --name "..."` when there is no `--experiment` (needs `strategyDefinitionId` + `strategyDefinitionDisplay` `{zh,en}`; pass `--definition-label-zh` / `--definition-label-en` or the CLI falls back to the definition id). Persisted runs use the account tier from `subscriptions.me.get`; if `--tier` is supplied, it must match. With `--no-persist`, `runs.create` is skipped and `--tier` may simulate `free|pro|pro_max` (default `pro`). `--data-quality` defaults to `basic` (soft gaps finish the run and appear as `coverageNotice`; `prefix_gap` is less severe than `internal_gap`). `--data-quality strict` still fails on any gap. `--replay-timeframe` defaults to `1m` (allowed `1m|3m|5m|15m|30m|1h|4h`); this is the replay/download bar and is merged with plan indicator timeframes so a 4h RSI grid still replays on 1m. `runs.create` is `write`, not `high-risk-write` — do not add `--yes`. Do not update or delete experiments through this command.
+Also valid: `--from` / `--to` instead of `--range`. `--create-experiment --name "..."` when there is no `--experiment` (needs `strategyDefinitionId` + `strategyDefinitionDisplay` `{zh,en}`; pass `--definition-label-zh` / `--definition-label-en` or the CLI falls back to the definition id). Persisted runs use the account tier from `subscriptions.me.get`; if `--tier` is supplied, it must match. With `--no-persist`, `runs.create` is skipped and `--tier` may simulate `free|lite|pro|pro_max` (default `pro`). `--data-quality` defaults to `basic` (soft gaps finish the run and appear as `coverageNotice`; `prefix_gap` is less severe than `internal_gap`). `--data-quality strict` still fails on any gap. `--replay-timeframe` defaults to `1m` (allowed `1m|3m|5m|15m|30m|1h|4h`); this is the replay/download bar and is merged with plan indicator timeframes so a 4h RSI grid still replays on 1m. `runs.create` is `write`, not `high-risk-write` — do not add `--yes`. Do not update or delete experiments through this command.
 
 `--format jsonl` writes compact progress milestones (`{event:"progress",stage,fraction}`; first update, each 10%, and completion per stage), then a final `{ok:true,data:{...}}` envelope. Use `--format json` when only the final envelope is needed.
+
+`data.hold` of a run is what the same capital made by buying the markets on the first day and keeping them, without leverage, fees or funding. Report it next to the return; it is stored with the run and the website draws it.
 
 ## Local sweep
 
@@ -84,9 +86,23 @@ alphafox engine-backtest sweep \
   --format jsonl --no-input
 ```
 
-`--mode` is `neighborhood|range`. `--search-mode` is `standard|fast`. `--concurrency` is 1–8; Free is always serial. After every local coordinate finishes, the command POSTs **one** `engine_backtest.experiments.byId.sweeps.create` summary (4 MiB / point-error caps). It never calls `runs.create` per coordinate and never writes Tape, curves, or full configs. `--no-persist` stays zero-write. A cancelled or incomplete search is not persisted. The same `clientSweepId` is reused if you rebuild the create body for retry; unknown write results (no Sweep id) fail instead of reporting `persisted: true`.
+`--mode` is `neighborhood|range`. `--search-mode` is `standard|fast`. `--concurrency` is 1–8; without it a Pro account uses what the computer can take. Free and Lite run one combination at a time; `data.concurrency` is what was used. After every local coordinate finishes, the command POSTs **one** `engine_backtest.experiments.byId.sweeps.create` summary (4 MiB / point-error caps). It never calls `runs.create` per coordinate and never writes Tape, curves, or full configs. `--no-persist` stays zero-write. A cancelled or incomplete search is not persisted. The same `clientSweepId` is reused if you rebuild the create body for retry; unknown write results (no Sweep id) fail instead of reporting `persisted: true`.
 
-`--format jsonl` includes compact 10% milestones for `planning`, `tape`, `sweep`, and `persist` stages. The final envelope includes counts, `elapsedMs`, best coordinate/config, `sweepId`, `persisted`, and an Experiment URL with `?tab=sweep`. After persist, include that dashboard URL in the reply (`https://www.alphafox.app/zh/dashboard/traders/backtest/{experimentId}?tab=sweep`).
+**Read the result as a check, not as a promise.** Combinations are ranked by return ÷ max drawdown, not by return. From 6 days on, the first two thirds of the days set the ranking and the last third only checks it:
+
+| Field | Meaning |
+| --- | --- |
+| `split` | The days of both parts; `null` when the range was too short to check anything |
+| `points[]` | In the order of their places. `rank` is shared by equal outcomes and `null` when the first part ended in liquidation. `metrics.selection` and `metrics.validation` are the two parts, the other figures cover the whole range |
+| `best` | The first place that was not liquidated in the whole range, with its config |
+| `check` | How many of the first places also made money in the days they were not chosen on |
+| `fragileAxis` | Moving this parameter to its next value changes the result a lot |
+| `inertAxes` | These parameters changed nothing; leave them out next time |
+| `hold` | What buying the same markets and keeping them made |
+
+Tell the user the check result together with the best combination. When few places passed, when the best one lost money in `validation`, or when it made less than `hold`, say so before offering to use its parameters. Use at least a few weeks; a range under 6 days has no check.
+
+`--format jsonl` includes compact 10% milestones for `planning`, `tape`, `sweep`, and `persist` stages. The final envelope also includes counts, `elapsedMs`, `sweepId`, `persisted`, and an Experiment URL with `?tab=sweep`. After persist, include that dashboard URL in the reply (`https://www.alphafox.app/zh/dashboard/traders/backtest/{experimentId}?tab=sweep`).
 
 Read / delete history through typed catalog commands. Delete is high-risk-write:
 

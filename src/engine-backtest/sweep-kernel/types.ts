@@ -1,4 +1,4 @@
-export type SweepSubscriptionTier = "free" | "pro" | "pro_max";
+export type SweepSubscriptionTier = "free" | "lite" | "pro" | "pro_max";
 export type SweepSearchMode = "standard" | "fast";
 
 export interface SweepCoordinate {

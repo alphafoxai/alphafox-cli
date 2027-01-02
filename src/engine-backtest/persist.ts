@@ -7,6 +7,7 @@ import {
 } from "./activity";
 import { snapshotCoverageIssues } from "./coverage-notice";
 import { EngineBacktestError } from "./errors";
+import type { EngineBacktestHoldBenchmark } from "./hold-benchmark";
 import { attributeEngineBacktestResult } from "./result-attribution";
 import { compressEngineBacktestReturnCurve } from "./return-curve";
 import type {
@@ -71,6 +72,7 @@ export function buildCreateRunRequest(input: {
   readonly engineVersion: string;
   readonly equityCurve?: unknown;
   readonly fundingIncomplete?: boolean;
+  readonly hold?: EngineBacktestHoldBenchmark | null;
   readonly coverageIssues?: readonly TapeCoverageIssue[];
   readonly orders?: unknown;
   readonly openPositions?: unknown;
@@ -115,6 +117,7 @@ export function buildCreateRunRequest(input: {
       ? { fundingPnl: input.metrics.fundingPnl }
       : {}),
     ...(input.fundingIncomplete ? { fundingIncomplete: true as const } : {}),
+    ...(input.hold ? { hold: input.hold } : {}),
   };
 
   const returnCurve = compressEngineBacktestReturnCurve({
@@ -278,6 +281,8 @@ export function buildCreateSweepRequest(input: {
   readonly concurrency: number;
   readonly requestedCombinationCount: number;
   readonly sampled: boolean;
+  /** Where the part that checks the ranking begins. */
+  readonly validationFromMs?: number;
   readonly points: readonly EngineBacktestSweepPointRow[];
   readonly successfulCount: number;
   readonly failedCount: number;
@@ -309,6 +314,9 @@ export function buildCreateSweepRequest(input: {
       concurrency: input.concurrency,
       requestedCombinationCount: input.requestedCombinationCount,
       sampled: input.sampled,
+      ...(input.validationFromMs === undefined
+        ? {}
+        : { validationFromMs: input.validationFromMs }),
     },
     aggregateSummary: {
       successfulCount: input.successfulCount,
@@ -350,6 +358,10 @@ function toPointSummary(
         ...(typeof row.metrics.maxLeverage === "number" &&
         Number.isFinite(row.metrics.maxLeverage)
           ? { maxLeverage: row.metrics.maxLeverage }
+          : {}),
+        ...(row.metrics.selection ? { selection: row.metrics.selection } : {}),
+        ...(row.metrics.validation
+          ? { validation: row.metrics.validation }
           : {}),
       },
     };

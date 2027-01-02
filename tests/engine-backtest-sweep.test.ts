@@ -42,6 +42,7 @@ import {
   type SweepAxisInput,
 } from "../src/engine-backtest/sweep-kernel";
 import type {
+  CreateSweepRequestBody,
   BacktestClientLike,
   EngineBacktestBatchRequest,
   EngineBacktestMetrics,
@@ -392,7 +393,7 @@ describe("engine-backtest sweep parse", () => {
     assert.equal(parsed.verbose, false);
     assert.equal(parsed.mode, "neighborhood");
     assert.equal(parsed.searchMode, "standard");
-    assert.equal(parsed.concurrency, 2);
+    assert.equal(parsed.concurrency, undefined);
     assert.ok(parsed.axesRaw?.includes("strategy"));
   });
 
@@ -1115,6 +1116,54 @@ describe("engine-backtest sweep execute", () => {
       engineVersion: result.engineVersion,
     });
     assert.equal(retried.clientSweepId, body.clientSweepId);
+  });
+
+  it("chooses on the first part, stores both parts, and saves for a Lite account", async () => {
+    const august6 = Date.parse("2026-08-06T00:00:00Z");
+    const bodies: CreateSweepRequestBody[] = [];
+    const result = await executeEngineBacktestSweep(
+      parseEngineBacktestSweepArgs(sweepArgv(["--mode", "range", "--concurrency", "4"])),
+      FLAGS,
+      isolatedEnv(),
+      runnerDeps({
+        loadTokens: authedTokens,
+        client: fakeClient({
+          runPreparedBacktestBatch: async (_handle, batch) => {
+            assert.equal(batch.validationFromMs, august6);
+            return {
+              batchId: batch.batchId,
+              status: "completed",
+              results: batch.variants.map((variant) => {
+                const { period } = (variant.config as { strategy: { period: number } }).strategy;
+                return {
+                  runId: variant.runId,
+                  status: "completed" as const,
+                  // The best whole return is not the best first part.
+                  metrics: { ...METRICS, returnPct: period },
+                  selection: { returnPct: 100 - period, maxDrawdownPct: 5, liquidated: false },
+                  validation: { returnPct: period === 8 ? -1 : 1, maxDrawdownPct: 2, liquidated: false },
+                };
+              }),
+            };
+          },
+        }),
+        apiRequest: async (options) => {
+          if (options.method === "GET") return jsonResponse(200, { subscriptionTier: "lite" });
+          bodies.push(options.body as CreateSweepRequestBody);
+          return jsonResponse(201, { id: "33333333-3333-4333-8333-333333333333" });
+        },
+      })
+    );
+    assert.equal(result.persisted, true);
+    assert.equal(result.concurrency, 1, "Lite runs one at a time");
+    assert.deepEqual(result.best?.coordinate.values, [8]);
+    assert.equal(result.split?.selectionEnd, "2026-08-05");
+    assert.deepEqual(result.check, { places: 3, profitable: 2 });
+    const [body] = bodies;
+    assert.equal(body?.searchMetadata.validationFromMs, august6);
+    assert.equal(body?.baseInputSnapshot.subscriptionTier, "lite");
+    assert.equal(body?.pointSummaries[0]?.metrics?.selection?.returnPct, 92);
+    assert.equal("rank" in body!.pointSummaries[0]!, false);
   });
 
   it("does not claim success when Sweep create returns no id", async () => {

@@ -99,6 +99,52 @@ test("planSweep downsamples Free cartesian searches to the combination cap", () 
   );
 });
 
+test("planSweep terminates at one coordinate when the cap is one", () => {
+  const plan = planSweep({
+    axes: [0, 1, 2].map((index) => rangeAxis(index)),
+    searchMode: "standard",
+    maxCombinations: 1,
+  });
+
+  assert.deepEqual(plan.coordinates, [{ values: [10, 10, 10] }]);
+});
+test("one-coordinate plans keep the normalized non-integer center", () => {
+  const plan = planSweep({
+    axes: [
+      {
+        path: ["strategy", "ratio"],
+        current: 0.1234567,
+        isInteger: false,
+        window: { min: 0.1, max: 0.2, step: 0.01 },
+      },
+    ],
+    maxCombinations: 1,
+  });
+
+  assert.deepEqual(plan.coordinates, [{ values: [0.123457] }]);
+});
+
+test("fast Free plans cap a five-axis coarse grid", () => {
+  const plan = planSweep({
+    axes: [0, 1, 2, 3, 4].map((index) => rangeAxis(index)),
+    searchMode: "fast",
+    subscriptionTier: "free",
+  });
+
+  assert.equal(plan.coordinates.length, 108);
+  assert.ok(plan.coordinates.length <= FREE_MAX_SWEEP_COMBINATIONS);
+});
+
+test("fast plans with an explicit cap of one keep the center coordinate", () => {
+  const plan = planSweep({
+    axes: [0, 1, 2].map((index) => rangeAxis(index)),
+    searchMode: "fast",
+    maxCombinations: 1,
+  });
+
+  assert.deepEqual(plan.coordinates, [{ values: [10, 10, 10] }]);
+});
+
 test("planSweep keeps a Pro 7^3 neighborhood under the 2000-combination cap", () => {
   const plan = planSweep({
     axes: [0, 1, 2].map((index) => ({
@@ -177,10 +223,15 @@ test("fast mode leaves a single explicit axis at full resolution", () => {
 
 test("Free, Pro, and Pro Max share the same axis, combination, and concurrency rules", () => {
   assert.equal(resolveMaxSweepParams("free"), FREE_MAX_SWEEP_PARAMS);
+  assert.equal(resolveMaxSweepParams("lite"), FREE_MAX_SWEEP_PARAMS);
   assert.equal(resolveMaxSweepParams("pro"), null);
   assert.equal(resolveMaxSweepParams("pro_max"), null);
   assert.equal(
     resolveMaxSweepCombinations("free"),
+    FREE_MAX_SWEEP_COMBINATIONS
+  );
+  assert.equal(
+    resolveMaxSweepCombinations("lite"),
     FREE_MAX_SWEEP_COMBINATIONS
   );
   assert.equal(resolveMaxSweepCombinations("pro"), PRO_MAX_SWEEP_COMBINATIONS);
@@ -190,6 +241,10 @@ test("Free, Pro, and Pro Max share the same axis, combination, and concurrency r
   );
   assert.equal(
     resolveSweepConcurrency({ subscriptionTier: "free", requested: 4 }),
+    SWEEP_SERIAL_CONCURRENCY
+  );
+  assert.equal(
+    resolveSweepConcurrency({ subscriptionTier: "lite", requested: 4 }),
     SWEEP_SERIAL_CONCURRENCY
   );
   assert.equal(

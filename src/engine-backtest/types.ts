@@ -1,6 +1,10 @@
 import type { EngineBacktestActivity } from "./activity";
+import type { EngineBacktestHoldBenchmark } from "./hold-benchmark";
+import type { SweepPointMetrics, SweepStretchMetrics } from "./sweep-kernel";
+import type { SweepRanking } from "./sweep-ranking";
+import type { SweepSplit } from "./sweep-split";
 
-export type SubscriptionTier = "free" | "pro" | "pro_max";
+export type SubscriptionTier = "free" | "lite" | "pro" | "pro_max";
 export type DataQualityMode = "strict" | "basic";
 
 /** New runs default to basic; `--data-quality strict` remains an explicit override. */
@@ -71,7 +75,8 @@ export interface EngineBacktestSweepArgs extends EngineBacktestRunArgs {
   readonly axesRaw?: string;
   readonly mode: SweepMode;
   readonly searchMode: SweepSearchMode;
-  readonly concurrency: number;
+  /** Backtests at the same time; by default what this computer can take. */
+  readonly concurrency?: number;
 }
 
 export interface EngineBacktestSeriesRequirement {
@@ -163,6 +168,8 @@ export interface EngineBacktestBatchRequest {
   readonly batchId: string;
   readonly baseScenario: Omit<EngineBacktestScenario, "tape">;
   readonly variants: readonly EngineBacktestBatchVariant[];
+  /** Asks for the figures before and after this moment as well. */
+  readonly validationFromMs?: number;
   readonly tape: EngineBacktestTapeInput;
 }
 
@@ -170,6 +177,10 @@ export interface EngineBacktestBatchPointResult {
   readonly runId: string;
   readonly status: "completed" | "failed";
   readonly metrics: EngineBacktestMetrics;
+  /** Absent without validationFromMs, and on older runtimes. */
+  readonly selection?: SweepStretchMetrics;
+  /** Also absent when nothing was left to trade with. */
+  readonly validation?: SweepStretchMetrics;
   readonly errors?: Array<{ code: string; message: string; path?: string }>;
 }
 
@@ -361,6 +372,7 @@ export interface PersistedSnapshot {
   readonly metricsRevision?: number;
   readonly fundingPnl?: number;
   readonly fundingIncomplete?: true;
+  readonly hold?: EngineBacktestHoldBenchmark;
 }
 
 export interface CreateRunRequestBody {
@@ -381,6 +393,7 @@ export interface EngineBacktestRunSuccess {
   readonly warnings: readonly string[];
   /** Part of the funding is not in the result. */
   readonly fundingIncomplete: boolean;
+  readonly hold: HoldFigures | null;
   readonly engineVersion: string;
   /** Both return the same numbers; native is several times faster. */
   readonly runtime: "native" | "wasm";
@@ -402,20 +415,19 @@ export interface EngineBacktestRunSuccess {
   readonly coverageNotice: TapeCoverageNotice;
 }
 
+/**
+ * The same capital split evenly over the markets, bought on the first day and
+ * kept to the last: no leverage, fees or funding.
+ */
+export type HoldFigures = Pick<
+  EngineBacktestHoldBenchmark,
+  "returnPct" | "maxDrawdownPct"
+>;
+
 export interface EngineBacktestSweepPointRow {
   readonly coordinate: { readonly values: readonly number[] };
   readonly status: "ok" | "failed";
-  readonly metrics?: {
-    readonly returnPct: number;
-    readonly maxDrawdownPct: number;
-    readonly sharpeRatio: number;
-    readonly winRatePct: number;
-    readonly maxLeverage?: number;
-    readonly liquidationCount: number;
-    readonly netPnl: number;
-    readonly finalEquity: number;
-    readonly tradeCount: number;
-  };
+  readonly metrics?: SweepPointMetrics;
   readonly error?: string;
 }
 
@@ -440,6 +452,7 @@ export interface CreateSweepRequestBody {
     readonly concurrency: number;
     readonly requestedCombinationCount: number;
     readonly sampled: boolean;
+    readonly validationFromMs?: number;
   };
   readonly aggregateSummary: {
     readonly successfulCount: number;
@@ -469,12 +482,25 @@ export interface EngineBacktestSweepSuccess {
   readonly failedCount: number;
   readonly liquidatedCount: number;
   readonly elapsedMs: number;
+  /** Backtests that ran at the same time. */
+  readonly concurrency: number;
+  /** The first place that was not liquidated in the whole range. */
   readonly best: {
+    readonly rank: number;
     readonly coordinate: { readonly values: readonly number[] };
     readonly returnPct: number;
     readonly config: unknown;
   } | null;
-  readonly points: readonly EngineBacktestSweepPointRow[];
+  /** The days that set the ranking and the days that only check it. */
+  readonly split: SweepSplit | null;
+  readonly check: SweepRanking["check"];
+  readonly fragileAxis: SweepRanking["fragileAxis"];
+  readonly inertAxes: SweepRanking["inertAxes"];
+  /** In the order of their places. */
+  readonly points: SweepRanking["points"];
+  readonly hold: HoldFigures | null;
+  /** Part of the funding is not in the results. */
+  readonly fundingIncomplete: boolean;
   readonly engineVersion: string;
   /** Both return the same numbers; native is several times faster. */
   readonly runtime: "native" | "wasm";

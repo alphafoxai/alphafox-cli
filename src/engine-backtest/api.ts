@@ -7,7 +7,7 @@ import { sweepsPath } from "./persist";
 import type { EngineBacktestRunArgs, SubscriptionTier } from "./types";
 
 const EXPERIMENTS = "/api/v1/engine-backtest/experiments";
-const TIERS: readonly string[] = ["free", "pro", "pro_max"] satisfies SubscriptionTier[];
+const TIERS: readonly string[] = ["free", "lite", "pro", "pro_max"] satisfies SubscriptionTier[];
 
 export type ApiRequest = (
   options: ApiRequestOptions,

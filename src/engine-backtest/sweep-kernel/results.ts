@@ -1,5 +1,12 @@
 import type { SweepCoordinate } from "./types";
 
+/** What one part of the range made, with positions carried over into it. */
+export interface SweepStretchMetrics {
+  readonly returnPct: number;
+  readonly maxDrawdownPct: number;
+  readonly liquidated: boolean;
+}
+
 export interface SweepPointMetrics {
   readonly returnPct: number;
   readonly maxDrawdownPct: number;
@@ -10,6 +17,10 @@ export interface SweepPointMetrics {
   readonly netPnl: number;
   readonly finalEquity: number;
   readonly tradeCount: number;
+  /** The part combinations are ranked by. Missing when the range is not split. */
+  readonly selection?: SweepStretchMetrics;
+  /** The part that checks the choice, which the ranking has not seen. */
+  readonly validation?: SweepStretchMetrics;
 }
 
 export interface SweepMetricsSource {
@@ -23,6 +34,8 @@ export interface SweepMetricsSource {
   readonly netPnl: number;
   readonly finalEquity: number;
   readonly tradeCount: number;
+  readonly selection?: SweepStretchMetrics;
+  readonly validation?: SweepStretchMetrics;
 }
 
 export interface SweepPoint {
@@ -90,24 +103,61 @@ export function extractSweepMetrics(
     netPnl: source.netPnl,
     finalEquity: source.finalEquity,
     tradeCount: source.tradeCount,
+    ...(source.selection ? { selection: source.selection } : {}),
+    ...(source.validation ? { validation: source.validation } : {}),
   };
 }
 
+/** The figures a combination is ranked by: those of the first part, if any. */
+export function rankingStretch(
+  metrics: SweepPointMetrics
+): SweepStretchMetrics {
+  return (
+    metrics.selection ?? {
+      returnPct: metrics.returnPct,
+      maxDrawdownPct: metrics.maxDrawdownPct,
+      liquidated: metrics.liquidationCount > 0,
+    }
+  );
+}
+
+/** A drawdown below this is noise and must not decide the ranking. */
+const MIN_SCORED_DRAWDOWN_PCT = 1;
+
+/**
+ * Return for each percent of drawdown. A loss counts as it is, so a deeper
+ * drawdown cannot make it look smaller. Null when the account was wiped out.
+ */
+export function scoreSweepPoint(metrics: SweepPointMetrics): number | null {
+  const stretch = rankingStretch(metrics);
+  if (stretch.liquidated || !Number.isFinite(stretch.returnPct)) {
+    return null;
+  }
+  return stretch.returnPct > 0
+    ? stretch.returnPct /
+        Math.max(stretch.maxDrawdownPct, MIN_SCORED_DRAWDOWN_PCT)
+    : stretch.returnPct;
+}
+
+/** The highest ranked combination that survived the whole range. */
 export function selectBestNonLiquidatedPoint(points: readonly SweepPoint[]): {
   readonly coordinate: SweepCoordinate;
   readonly returnPct: number;
 } | null {
-  const candidates = points.filter(isOkNonLiquidatedPoint);
-  if (candidates.length === 0) {
-    return null;
+  let best: (SweepPoint & { readonly metrics: SweepPointMetrics }) | null =
+    null;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const point of points) {
+    if (!isOkNonLiquidatedPoint(point)) continue;
+    const score = scoreSweepPoint(point.metrics);
+    if (score !== null && score > bestScore) {
+      best = point;
+      bestScore = score;
+    }
   }
-  const best = candidates.reduce((leader, point) =>
-    point.metrics.returnPct > leader.metrics.returnPct ? point : leader
-  );
-  return {
-    coordinate: best.coordinate,
-    returnPct: best.metrics.returnPct,
-  };
+  return best
+    ? { coordinate: best.coordinate, returnPct: best.metrics.returnPct }
+    : null;
 }
 
 export function resolveIslandRiskLevel(score: number): IslandRiskLevel {

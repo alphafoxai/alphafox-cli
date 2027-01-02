@@ -33,6 +33,9 @@ export const ACCESS_TOKEN_REFRESH_SKEW_MS = 60_000;
 /** Drop a stale inter-process refresh lock after this long. */
 export const REFRESH_LOCK_STALE_MS = 30_000;
 
+/** Shorter than the lock, so that two processes never rotate the token at once. */
+const REFRESH_TIMEOUT_MS = 20_000;
+
 export type RefreshOutcome =
   | {
       readonly status: "refreshed";
@@ -245,6 +248,7 @@ async function performRefresh(
       },
       body: JSON.stringify(body),
       redirect: "manual",
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
     });
   } catch (err) {
     return {

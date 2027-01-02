@@ -1,4 +1,6 @@
+import { closest } from "../catalog/suggest";
 import { fetchUsesEnvProxy } from "../http/env-proxy";
+import { EngineBacktestError } from "./errors";
 import { fetchRuntimeManifest } from "./fetch-runtime";
 import { startNativeClient } from "./native-client";
 import { ensureNativeProgram, nativePlatform } from "./native-program";
@@ -51,6 +53,26 @@ export function tapeLoadOptions(): { readonly archiveFetcher?: ArchiveFetcher } 
 }
 
 type ArchiveFetcher = (url: string, signal: AbortSignal) => Promise<Response>;
+
+/** The venue of the candles, by id or short name such as `binance`. */
+export function resolveExchange(
+  runner: BacktestRunnerModule,
+  name: string
+): ReturnType<BacktestRunnerModule["resolveTapeExchange"]> {
+  try {
+    return runner.resolveTapeExchange(name);
+  } catch (err) {
+    const known = ["binance", "okx", "bybit", "bitget", "hyperliquid"];
+    const meant = closest(name, known);
+    throw new EngineBacktestError({
+      type: "usage",
+      subtype: "invalid_exchange",
+      message: err instanceof Error ? err.message : String(err),
+      hint: `${meant ? `Did you mean ${meant}? ` : ""}Known: ${known.join(", ")}`,
+      status: 400,
+    });
+  }
+}
 
 /** What a run and a parameter search both need before they can plan. */
 export async function openBacktest(options: OpenRuntimeOptions): Promise<{

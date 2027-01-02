@@ -1,3 +1,4 @@
+import { writeHelp } from "../commands/help";
 import { writeSuccess } from "../envelope";
 import { createDefaultInstallRunner } from "../install/exec";
 import {
@@ -213,7 +214,7 @@ export async function cmdUpdate(
 ): Promise<number> {
   const parsed = parseUpdateArgs(args);
   if (parsed.help) {
-    writeSuccess(
+    writeHelp(
       {
         name: "update",
         usage: [
@@ -227,7 +228,7 @@ export async function cmdUpdate(
           "No Skills are downloaded independently from GitHub",
         ],
       },
-      { format: flags.format, jq: flags.jq }
+      flags
     );
     return 0;
   }

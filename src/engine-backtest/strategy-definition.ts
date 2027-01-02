@@ -1,3 +1,4 @@
+import { closest } from "../catalog/suggest";
 import { EngineBacktestError } from "./errors";
 import type { BacktestClientLike } from "./types";
 
@@ -16,6 +17,17 @@ export async function resolveStrategyDefinition(
 ): Promise<RuntimeStrategyDefinition> {
   const { definitions } = await client.strategyDefinitions();
   const found = definitions.find(({ id }) => id === definitionId);
+  if (!found && definitions.length > 0) {
+    const ids = definitions.map(({ id }) => id).sort();
+    const meant = closest(definitionId, ids);
+    throw new EngineBacktestError({
+      type: "usage",
+      subtype: "unknown_definition",
+      message: `Unknown strategy definition "${definitionId}"`,
+      hint: `${meant ? `Did you mean ${meant}? ` : ""}Known: ${ids.join(", ")}`,
+      status: 400,
+    });
+  }
   const version = explicitVersion ?? found?.configSchemaVersion;
   if (
     typeof version !== "number" ||

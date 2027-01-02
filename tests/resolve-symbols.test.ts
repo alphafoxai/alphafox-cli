@@ -5,6 +5,7 @@ import {
   extractCatalogSymbols,
   extractMarketCatalog,
 } from "../src/resolve-symbols/catalog";
+import { CliError } from "../src/errors";
 import { ResolveSymbolsError } from "../src/resolve-symbols/errors";
 import { resolveSymbolsExchangeId } from "../src/resolve-symbols/exchanges";
 import {
@@ -412,7 +413,7 @@ describe("resolve-symbols orchestration", () => {
           }
         ),
       (err: unknown) => {
-        assert.ok(err instanceof ResolveSymbolsError);
+        assert.ok(err instanceof CliError);
         assert.equal(err.status, 401);
         return true;
       }

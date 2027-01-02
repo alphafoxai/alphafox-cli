@@ -386,9 +386,16 @@ export interface EngineBacktestRunSuccess {
   readonly runtime: "native" | "wasm";
   /** Why the slower runtime was used. */
   readonly runtimeNote?: string;
-  readonly experimentId: string;
+  readonly definitionId: string;
+  readonly exchange: string;
+  readonly symbols: readonly string[];
+  /** First and last UTC day, both included. */
+  readonly rangeStart: string;
+  readonly rangeEnd: string;
+  readonly replayTimeframe: string;
+  readonly experimentId?: string;
   readonly runId?: string;
-  readonly experimentUrl: string;
+  readonly experimentUrl?: string;
   readonly persisted: boolean;
   readonly coverageWarnings: readonly string[];
   readonly coverageIssues: readonly TapeCoverageIssue[];
@@ -473,6 +480,13 @@ export interface EngineBacktestSweepSuccess {
   readonly runtime: "native" | "wasm";
   /** Why the slower runtime was used. */
   readonly runtimeNote?: string;
+  readonly definitionId: string;
+  readonly exchange: string;
+  readonly symbols: readonly string[];
+  /** First and last UTC day, both included. */
+  readonly rangeStart: string;
+  readonly rangeEnd: string;
+  readonly replayTimeframe: string;
   readonly experimentId?: string;
   readonly experimentUrl?: string;
   readonly coverageWarnings: readonly string[];

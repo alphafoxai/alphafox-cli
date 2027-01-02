@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { defaultConfigDir } from "../config/profiles";
+import { writeHelp } from "../commands/help";
 import { writeSuccess } from "../envelope";
 import { createDefaultInstallRunner } from "../install/exec";
 import { findAlphafoxPackageRoot } from "../install/package-root";
@@ -162,7 +163,7 @@ export async function cmdSkills(
 ): Promise<number> {
   const parsed = parseSkillsArgs(args);
   if (parsed.action === "help") {
-    writeSuccess(
+    writeHelp(
       {
         name: "skills",
         usage: [
@@ -177,7 +178,7 @@ export async function cmdSkills(
           "Restart the AI tool after a successful sync",
         ],
       },
-      { format: flags.format, jq: flags.jq }
+      flags
     );
     return 0;
   }

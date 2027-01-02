@@ -52,10 +52,11 @@ alphafox engine-backtest run \
   --definition grid \
   --config @./grid.json \
   --exchange binance \
-  --range 2026-08-01..2026-08-08 \
-  --initial-equity 10000 \
+  --range 30d \
   --format jsonl --no-input
 ```
+
+`--range` takes two UTC dates (`2026-08-01..2026-08-08`, both included) or a length that ends yesterday: `30d`, `8w`, `6mo`, `1y`. The result repeats the dates as `rangeStart` and `rangeEnd`; name them when you report. `--initial-equity` defaults to 10000. With `--no-persist` leave out `--experiment`; no account is needed.
 
 `--config` is `{ common, strategy }` (the source file from skill `alphafox-strategy`). It is not the `validate_config` HTTP body `{ configSchemaVersion, config }`. Missing `common.execution.leverage` is filled to **10** before plan/run (same as the website form) when the strategy has that field; grid strategies do not have it and run without it. An explicit leverage is kept. Engine runtime still treats a raw omitted field as 1x — do not skip this key in the source file when the schema has it.
 

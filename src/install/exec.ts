@@ -57,16 +57,19 @@ export async function execCommand(
   return { stdout, stderr };
 }
 
-export async function confirmTty(message: string): Promise<boolean> {
+export async function confirmTty(
+  message: string,
+  defaultYes = true
+): Promise<boolean> {
   const rl = createInterface({
     input: process.stdin,
     output: process.stderr,
   });
   try {
-    const answer = await rl.question(`${message} [Y/n] `);
+    const answer = await rl.question(`${message} ${defaultYes ? "[Y/n]" : "[y/N]"} `);
     const token = answer.trim().toLowerCase();
     return (
-      token === "" ||
+      (token === "" && defaultYes) ||
       token === "y" ||
       token === "yes" ||
       token === "是" ||

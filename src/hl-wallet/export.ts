@@ -11,6 +11,7 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import type { ProfileConfig } from "../config/profiles";
 import type { ApiRequestOptions, ApiResponse } from "../http/client";
 import { FILL_COLUMNS, csvLine, fillToCsvLine, parseFillCsv } from "./csv";
+import { apiError } from "../http/api-error";
 import { HlWalletExportError } from "./errors";
 import type { HlWalletExportArgs } from "./parse-args";
 import {
@@ -92,16 +93,6 @@ function dayList(from: string, to: string): string[] {
   return days;
 }
 
-function message(json: unknown, fallback: string): string {
-  if (json && typeof json === "object") {
-    const o = json as Record<string, unknown>;
-    for (const key of ["message", "detail", "error"]) {
-      if (typeof o[key] === "string") return o[key] as string;
-    }
-  }
-  return fallback || "Request failed";
-}
-
 class Republished extends Error {}
 
 function writeAtomic(path: string, data: Buffer | string): void {
@@ -130,7 +121,7 @@ export class HlWalletExporter {
         this.lastRequestAt = this.now();
       }
       const res = await this.deps.apiRequest(
-        { method: "GET", path, profile: this.deps.profile },
+        { method: "GET", path, profile: this.deps.profile, ownRetries: true },
         this.deps.env
       );
       if (res.status < 400) return res.json;
@@ -145,18 +136,7 @@ export class HlWalletExporter {
         await this.sleep(backoff);
         continue;
       }
-      throw new HlWalletExportError({
-        type: "http",
-        status: res.status,
-        message: message(res.json, res.bodyText),
-        hint:
-          res.status === 401 || res.status === 403
-            ? "Run alphafox auth login. Tokens live in the OS keychain."
-            : res.status === 422
-              ? "The archive rejected the window as too broad."
-              : undefined,
-        details: res.json,
-      });
+      throw apiError(res);
     }
   }
 

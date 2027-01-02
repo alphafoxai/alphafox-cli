@@ -6,8 +6,14 @@ import { promisify } from "node:util";
 import { brotliDecompress } from "node:zlib";
 
 import { resolveRuntimeCacheRoot } from "../cache/paths";
+import { pruneVersions } from "../cache/prune";
+import { download } from "./download";
 import { EngineBacktestError } from "./errors";
-import type { FetchRuntimeHooks, NativeProgramRef } from "./fetch-runtime";
+import {
+  RUNTIME_VERSION,
+  type FetchRuntimeHooks,
+  type NativeProgramRef,
+} from "./fetch-runtime";
 
 /** Name of this machine in the release manifest. */
 export function nativePlatform(): string {
@@ -23,15 +29,21 @@ export async function ensureNativeProgram(
   env: NodeJS.ProcessEnv = process.env,
   hooks?: FetchRuntimeHooks
 ): Promise<string> {
+  const root = resolveRuntimeCacheRoot(env);
   const file = join(
-    resolveRuntimeCacheRoot(env),
+    root,
     "native",
     program.sha256,
     process.platform === "win32" ? "alphafox-backtest.exe" : "alphafox-backtest"
   );
   if ((await fileSha256(file)) === program.sha256) return file;
 
-  const packed = await download(program, hooks);
+  const packed = await download(program.url, {
+    fetch: hooks?.fetch,
+    maxBytes: program.downloadBytes,
+    onProgress: (received) =>
+      hooks?.onDownload?.(received / program.downloadBytes),
+  });
   const unpacked = await promisify(brotliDecompress)(packed, {
     maxOutputLength: program.bytes,
   });
@@ -54,36 +66,10 @@ export async function ensureNativeProgram(
   } finally {
     await rm(staging, { force: true });
   }
+  // The WASM files of earlier releases are of no use next to the program.
+  await pruneVersions(join(root, "native"), /^[0-9a-f]{64}$/, 2);
+  await pruneVersions(root, RUNTIME_VERSION, 1);
   return file;
-}
-
-async function download(
-  program: NativeProgramRef,
-  hooks?: FetchRuntimeHooks
-): Promise<Buffer> {
-  const response = await (hooks?.fetch ?? fetch)(program.url);
-  if (!response.ok || !response.body) {
-    throw new EngineBacktestError({
-      type: "runtime",
-      subtype: "runtime_download_failed",
-      message: `Backtest program unavailable (${program.url} HTTP ${response.status}).`,
-    });
-  }
-  const parts: Uint8Array[] = [];
-  let received = 0;
-  for await (const part of response.body as unknown as AsyncIterable<Uint8Array>) {
-    received += part.length;
-    if (received > program.downloadBytes) {
-      throw new EngineBacktestError({
-        type: "runtime",
-        subtype: "runtime_integrity_failed",
-        message: `Backtest program download is larger than the release says (${program.url}).`,
-      });
-    }
-    parts.push(part);
-    hooks?.onDownload?.(received / program.downloadBytes);
-  }
-  return Buffer.concat(parts);
 }
 
 async function fileSha256(path: string): Promise<string | undefined> {

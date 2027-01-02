@@ -203,7 +203,7 @@ describe("choice of the backtest runtime", { skip: windows && "starts a script" 
     const version = await runtime.client.version();
     const clients = await runtime.clients(3);
     runtime.close();
-    return { kind: runtime.kind, note: runtime.note, version, clients: new Set(clients).size };
+    return { kind: runtime.kind, note: runtime.notes.join(" ") || undefined, version, clients: new Set(clients).size };
   };
 
   it("runs the native program and leaves the WASM files alone", async () => {

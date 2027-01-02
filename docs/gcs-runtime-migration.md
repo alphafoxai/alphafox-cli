@@ -10,9 +10,17 @@ Historical packages keep their original Blob endpoint and frozen compatible file
 
 The manifest of a release also lists a native program per platform (`native.programs["<process.platform>-<process.arch>"]` with `url`, `downloadBytes`, `sha256`, `bytes`). The CLI prefers it over the WASM files of the same release, because it returns the same bytes several times faster.
 
-- [`runtime.ts`](../src/engine-backtest/runtime.ts) chooses: `ALPHAFOX_BACKTEST_PROGRAM` (its failure is an error), then WASM when `ALPHAFOX_BACKTEST_RUNTIME=wasm` or a local WASM source is set, then the program of the release, then the WASM files of the release. The last step is reported in `runtimeNote`.
+- [`runtime.ts`](../src/engine-backtest/runtime.ts) chooses: `ALPHAFOX_BACKTEST_PROGRAM` (its failure is an error), then WASM when `ALPHAFOX_BACKTEST_RUNTIME=wasm` or a local WASM source is set, then the program of the release, then the WASM files of the release. The last step is reported in `notes`.
 - [`native-program.ts`](../src/engine-backtest/native-program.ts) downloads the packed program once into `native/<sha256>/` of the runtime cache and compares the full SHA-256 before every start. A file that differs never runs.
 - [`native-client.ts`](../src/engine-backtest/native-client.ts) talks to it over standard input and output and starts it without environment variables. One program serves all parallel runs of a sweep on one copy of the candles.
+
+## Checks and use without a connection (2027-01-02)
+
+- **Digests.** When the manifest has `sha256` (one full SHA-256 per file), every WASM file is checked against its own digest, in the cache too. Older releases only have `hash`, which still covers all nine files together.
+- **Hosts.** Files must come from `*.alphafox.app`. A manifest that names another host is refused with `runtime_host_refused`. `ALPHAFOX_BACKTEST_WASM_MANIFEST_URL` lifts this, because its user chooses the service.
+- **Downloads.** [`download.ts`](../src/engine-backtest/download.ts) refuses redirects, stops after 30 seconds without data, and stops when a program is larger than the manifest says.
+- **No connection.** The last manifest is kept in the runtime cache as `manifest-<id>.json`. It is used when the service does not answer within 10 seconds or returns an error, and `notes` gives its date. Without a saved manifest the command fails with `runtime_manifest_unavailable`.
+- **Old versions.** After an installation the two newest releases and programs stay; older ones are removed.
 
 ## Current source reading (2026-10-13)
 
@@ -37,7 +45,7 @@ That path is not the product OAuth client.
 Web’s runtime consumer is a different implementation; a CLI guarantee is not a Web guarantee.
 
 Protocol must be `1`.
-The fingerprint is the first 16 lowercase hex characters of SHA-256 over nine files in a fixed order.
+The fingerprint `hash` is the first 16 lowercase hex characters of SHA-256 over nine files in a fixed order.
 It is not a per-file digest, a signature, or an OAuth token.
 
 This reading did not download a manifest or execute WASM.

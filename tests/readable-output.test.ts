@@ -233,7 +233,7 @@ describe("backtest report", () => {
       warnings: ["funding history missing for BTC"],
       fundingIncomplete: true,
       hold: { returnPct: 3.2, maxDrawdownPct: 8 },
-      runtimeNote: "slower runtime",
+      notes: ["slower runtime"],
     } satisfies EngineBacktestRunSuccess);
     for (const part of [
       /^Backtest finished · grid · BTC\/USDT:USDT/, /Return +\+12\.3[45]% {2}\(\+1,234\.50\)/, /10,000\.00 → 11,234\.50/,
@@ -269,6 +269,7 @@ describe("backtest report", () => {
       fragileAxis: "a.spacing.value",
       inertAxes: ["a.size.value"],
       hold: { returnPct: -3, maxDrawdownPct: 8 },
+      notes: [],
       fundingIncomplete: true,
       experimentUrl: "https://example.test/x",
       persisted: true,

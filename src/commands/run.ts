@@ -83,7 +83,7 @@ import { cmdResolveSymbols } from "../resolve-symbols/run-command";
 import { cmdHlWalletExport } from "../hl-wallet/run-command";
 import { cmdSkills } from "../skills/run-command";
 import {
-  maybeNotifyCliUpdate,
+  notifyCliUpdate,
   shouldSkipUpdateCheck,
 } from "../update/notify";
 import { cmdUpdate } from "../update/run-command";
@@ -231,7 +231,7 @@ export async function runCli(
   try {
     if (!shouldSkipUpdateCheck(cmd, env)) {
       try {
-        await maybeNotifyCliUpdate({ env, currentVersion: CLI_VERSION });
+        notifyCliUpdate({ env, currentVersion: CLI_VERSION });
       } catch {
         // Update notices must never fail a command.
       }

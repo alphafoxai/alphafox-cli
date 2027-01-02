@@ -121,11 +121,12 @@ it work”.
 
 ## SBOM / audit
 
-CI MUST emit an SBOM (CycloneDX from the pnpm production tree via
-`scripts/generate-sbom.mjs`) from the tagged SHA and fail the release job on
-**critical** vulnerabilities in **runtime** dependencies (`pnpm audit --prod`).
-Dev-only advisories do not block publish. SBOM is an artifact of the release
-workflow, not a file committed to `main` by default.
+CI MUST emit an SBOM (CycloneDX via `scripts/generate-sbom.mjs`) from the tagged
+SHA. It lists the pnpm production tree and the packages that the build packs into
+`dist/exchanges.mjs`. The release job MUST fail on **critical** vulnerabilities
+in any dependency (`pnpm audit`). Development dependencies count, because parts
+of ccxt are packed from there. SBOM is an artifact of the release workflow, not a
+file committed to `main` by default.
 
 ## Out of scope (v1)
 

@@ -100,6 +100,6 @@ export {
 } from "./update/run-command";
 export {
   formatUpdateNotice,
-  maybeNotifyCliUpdate,
+  notifyCliUpdate,
   shouldSkipUpdateCheck,
 } from "./update/notify";

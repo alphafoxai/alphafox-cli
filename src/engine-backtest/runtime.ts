@@ -1,5 +1,4 @@
 import { closest } from "../catalog/suggest";
-import { fetchUsesEnvProxy } from "../http/env-proxy";
 import { EngineBacktestError } from "./errors";
 import { fetchRuntimeManifest } from "./fetch-runtime";
 import { startNativeClient } from "./native-client";
@@ -19,8 +18,8 @@ import type {
 
 export interface BacktestRuntime {
   readonly kind: "native" | "wasm";
-  /** Why this run uses the slower WASM runtime. */
-  readonly note?: string;
+  /** What the reader should know about the choice, for example why it is WASM. */
+  readonly notes: readonly string[];
   readonly client: BacktestClientLike;
   /** One client per parallel run; a client that runs several at once repeats. */
   clients(count: number): Promise<BacktestClientLike[]>;
@@ -42,17 +41,6 @@ interface OpenRuntimeOptions {
   /** Download of the program, 0 to 1. */
   readonly onDownload?: (fraction: number) => void;
 }
-
-/**
- * The runner reads candle archive files with fetch. It leaves them out when a
- * proxy is configured, unless it is given a fetch that uses the proxy.
- */
-export function tapeLoadOptions(): { readonly archiveFetcher?: ArchiveFetcher } {
-  if (!fetchUsesEnvProxy()) return {};
-  return { archiveFetcher: (url, signal) => fetch(url, { signal }) };
-}
-
-type ArchiveFetcher = (url: string, signal: AbortSignal) => Promise<Response>;
 
 /** The venue of the candles, by id or short name such as `binance`. */
 export function resolveExchange(
@@ -131,23 +119,35 @@ async function openBacktestRuntime(
   }
 
   const manifest = await fetchRuntimeManifest(env, hooks);
+  const notes = manifest.savedAt
+    ? [
+        `The release service could not be reached; the run used the release saved at ${manifest.savedAt}.`,
+      ]
+    : [];
   const program = manifest.nativePrograms[nativePlatform()];
   let note = `There is no native backtest program for ${nativePlatform()} in this release; the run used the slower WASM runtime.`;
   if (program) {
     try {
       const path = await ensureNativeProgram(program, env, hooks);
-      return nativeRuntime(await startNativeClient(path, { verbose }));
+      return nativeRuntime(await startNativeClient(path, { verbose }), notes);
     } catch (error) {
       note = `The native backtest program could not be used (${error instanceof Error ? error.message : String(error)}); the run used the slower WASM runtime.`;
     }
   }
   const wasm = await loadBacktestWasm(env, hooks, manifest);
-  return openWasm(wasm.module.createNodeBacktestClient, verbose, note);
+  return openWasm(wasm.module.createNodeBacktestClient, verbose, [
+    ...notes,
+    note,
+  ]);
 }
 
-function nativeRuntime(client: BacktestClientLike): BacktestRuntime {
+function nativeRuntime(
+  client: BacktestClientLike,
+  notes: readonly string[] = []
+): BacktestRuntime {
   return {
     kind: "native",
+    notes,
     client,
     clients: async (count) => Array.from({ length: count }, () => client),
     close: () => client.terminate(),
@@ -157,7 +157,7 @@ function nativeRuntime(client: BacktestClientLike): BacktestRuntime {
 async function openWasm(
   create: BacktestWasmModule["createNodeBacktestClient"],
   verbose: boolean,
-  note?: string
+  notes: readonly string[] = []
 ): Promise<BacktestRuntime> {
   const started: BacktestClientLike[] = [];
   const start = async () => {
@@ -173,7 +173,7 @@ async function openWasm(
     const client = await start();
     return {
       kind: "wasm",
-      note,
+      notes,
       client,
       clients: async (count) => {
         if (client.concurrent) return Array.from({ length: count }, () => client);

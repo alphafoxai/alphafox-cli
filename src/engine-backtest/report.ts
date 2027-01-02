@@ -205,7 +205,7 @@ function remarks(result: Report, warnings: readonly string[]): string[] {
   const notes = [
     ...result.coverageNotice.messages,
     ...warnings,
-    ...(result.runtimeNote ? [result.runtimeNote] : []),
+    ...result.notes,
   ].map((note) => `• ${plainText(note)}`);
   return [
     ...(notes.length > 0 ? ["", ...notes] : []),

@@ -71,6 +71,13 @@ describe("cli launch", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it("writes long JSON to a pipe as a whole", () => {
+    const r = run(["catalog"]);
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(r.stdout.length > 65_536, `${r.stdout.length} characters`);
+    assert.equal(JSON.parse(r.stdout).ok, true);
+  });
+
   it("keeps version JSON clean while it announces an update on stderr", () => {
     const root = mkdtempSync(join(tmpdir(), "alphafox-cli-update-cache-"));
     writeFileSync(

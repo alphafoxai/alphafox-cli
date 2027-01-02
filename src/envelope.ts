@@ -121,6 +121,8 @@ export function applyJqFilter(
       input: JSON.stringify(value),
       encoding: "utf8",
       timeout: 10_000,
+      // The default of 1 MB is less than a long list.
+      maxBuffer: 256 * 1024 * 1024,
     }
   );
   if (result.error) {

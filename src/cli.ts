@@ -2,7 +2,7 @@ import { runCli } from "./commands/run";
 import { useProxyFromEnv } from "./http/env-proxy";
 
 /**
- * Except on Linux, a write to a pipe returns before all of it is taken, and
+ * On macOS a write to a pipe returns before all of it is taken, and
  * process.exit then cuts off everything after the first 64 KB. Node only offers
  * this on the handle of the stream.
  */

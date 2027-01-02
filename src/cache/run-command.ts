@@ -1,18 +1,23 @@
 import { writeError, writeSuccess } from "../envelope";
+import { parseCommandFlags } from "../commands/flags";
+import { writeHelp } from "../commands/help";
+import { t } from "../output/language";
+import { askToContinue } from "../safety/ask";
 import { removeCacheRoot } from "./clean";
-
-export interface CacheCliFlags {
-  readonly format: "json" | "jsonl" | "text";
-  readonly yes: boolean;
-  readonly dryRun: boolean;
-  readonly jq?: string;
-}
 import { inspectDirectory } from "./inspect";
 import {
   resolveRuntimeCacheRoot,
   resolveTapeCacheDir,
   TAPE_CACHE_REMIND_BYTES,
 } from "./paths";
+
+export interface CacheCliFlags {
+  readonly format: "json" | "jsonl" | "text";
+  readonly yes: boolean;
+  readonly dryRun: boolean;
+  readonly noInput?: boolean;
+  readonly jq?: string;
+}
 
 export async function cmdCache(
   args: string[],
@@ -22,7 +27,7 @@ export async function cmdCache(
   const sub = args[0];
   if (sub === "status" || !sub || sub === "help" || sub === "--help" || sub === "-h") {
     if (sub === "help" || sub === "--help" || sub === "-h") {
-      writeSuccess(
+      writeHelp(
         {
           name: "cache",
           usage: [
@@ -30,7 +35,7 @@ export async function cmdCache(
             "alphafox cache clean [--tape|--runtime|--all] [--yes|--dry-run]",
           ],
         },
-        { format: flags.format, jq: flags.jq }
+        flags
       );
       return 0;
     }
@@ -49,10 +54,12 @@ export async function cmdCache(
   }
 
   if (sub === "clean") {
-    const rest = args.slice(1);
-    const all = rest.includes("--all");
-    const runtimeOnly = rest.includes("--runtime");
-    const tapeOnly = rest.includes("--tape") || (!all && !runtimeOnly);
+    const { switches } = parseCommandFlags(args.slice(1), {
+      switches: ["--tape", "--runtime", "--all"],
+    });
+    const all = switches.has("--all");
+    const runtimeOnly = switches.has("--runtime");
+    const tapeOnly = switches.has("--tape") || (!all && !runtimeOnly);
     const clearTape = all || tapeOnly;
     const clearRuntime = all || runtimeOnly;
 
@@ -77,7 +84,13 @@ export async function cmdCache(
       return 0;
     }
 
-    if (!flags.yes) {
+    const bytes =
+      (clearTape ? tapeBefore.bytes : 0) + (clearRuntime ? runtimeBefore.bytes : 0);
+    const question = t(
+      `将删除 ${(bytes / 1e6).toFixed(0)} MB 回测缓存，下次回测会重新下载。`,
+      `This deletes ${(bytes / 1e6).toFixed(0)} MB of backtest cache. The next backtest downloads it again.`
+    );
+    if (!flags.yes && !(await askToContinue(question, flags))) {
       writeError({
         type: "confirmation",
         subtype: "yes_required",

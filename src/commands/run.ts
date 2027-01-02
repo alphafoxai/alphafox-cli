@@ -22,15 +22,29 @@ import {
   loadConfigFile,
   resolveProfile,
   saveConfigFile,
+  type ProfileConfig,
   type ProfileName,
 } from "../config/profiles";
 import {
-  errorEnvelope,
-  newRequestId,
-  successEnvelope,
+  printError,
+  setReadableErrors,
   writeError,
   writeSuccess,
+  writeThrownError,
 } from "../envelope";
+import { CliError } from "../errors";
+import { apiError } from "../http/api-error";
+import { t } from "../output/language";
+import { pairs } from "../output/text";
+import { askToContinue } from "../safety/ask";
+import { suggestCommands } from "../catalog/suggest";
+import {
+  commandHelp,
+  operationText,
+  operationsText,
+  writeGeneralHelp,
+  writeHelp,
+} from "./help";
 import {
   browserLoginTimeoutMs,
   resolveOpenBrowser,
@@ -40,7 +54,7 @@ import {
   accessTokenNeedsRefresh,
   refreshStoredTokens,
 } from "../auth/refresh";
-import { apiRequest } from "../http/client";
+import { apiRequest, type ApiResponse } from "../http/client";
 import {
   deleteTokens,
   loadTokens,
@@ -74,14 +88,13 @@ import {
 } from "../update/notify";
 import { cmdUpdate } from "../update/run-command";
 import { validateCatalogWriteBody } from "../catalog/validate-body";
-import { isInstallError } from "../install/types";
 import {
   installHelpData,
   parseInstallArgs,
   runInstallWizard,
 } from "../install/wizard";
 import { parseCommandFlags, UsageError } from "./flags";
-import { isRequestBodyError, loadRequestBody } from "./request-body";
+import { loadRequestBody } from "./request-body";
 
 export interface GlobalFlags {
   profile?: string;
@@ -95,10 +108,15 @@ export interface GlobalFlags {
 
 const OUTPUT_FORMATS = ["json", "jsonl", "text"] as const;
 
-export function parseGlobalFlags(argv: string[]): {
+/** `terminal`: a person reads the output, so it is text unless they ask for JSON. */
+export function parseGlobalFlags(
+  argv: string[],
+  terminal = false
+): {
   flags: GlobalFlags;
   rest: string[];
 } {
+  let chosenFormat: GlobalFlags["format"] | undefined;
   const flags: GlobalFlags = {
     format: "json",
     yes: false,
@@ -137,7 +155,7 @@ export function parseGlobalFlags(argv: string[]): {
             `Use ${OUTPUT_FORMATS.join("|")}`
           );
         }
-        flags.format = format;
+        chosenFormat = format;
         break;
       }
       case "--yes":
@@ -160,19 +178,19 @@ export function parseGlobalFlags(argv: string[]): {
         rest.push(arg);
     }
   }
+  flags.format =
+    chosenFormat ?? (terminal && !flags.noInput && !flags.jq ? "text" : "json");
   return { flags, rest };
 }
 
-/** Commands that print the general help for `--help`. */
-const GENERAL_HELP_COMMANDS: ReadonlySet<string> = new Set([
-  "version",
-  "doctor",
-  "whoami",
-  "auth",
-  "profile",
-  "schema",
-  "api",
-  "catalog",
+/** Commands that explain their flags themselves. */
+const OWN_HELP: ReadonlySet<string> = new Set([
+  "install",
+  "update",
+  "skills",
+  "cache",
+  "engine-backtest",
+  "resolve-symbols",
 ]);
 
 export async function runCli(
@@ -190,48 +208,23 @@ export async function runCli(
   }
   let parsed: ReturnType<typeof parseGlobalFlags>;
   try {
-    parsed = parseGlobalFlags(argv);
+    parsed = parseGlobalFlags(argv, process.stdout.isTTY);
+    const { flags } = parseGlobalFlags(argv, process.stderr.isTTY);
+    setReadableErrors(flags.format === "text");
   } catch (err) {
     writeThrownError(err);
   }
   const { flags, rest } = parsed;
   const [cmd, ...args] = rest;
 
-  if (
-    !cmd ||
-    cmd === "help" ||
-    cmd === "--help" ||
-    cmd === "-h" ||
-    (GENERAL_HELP_COMMANDS.has(cmd) &&
-      args.some((arg) => arg === "--help" || arg === "-h"))
-  ) {
-    writeSuccess(
-      {
-        name: CLI_NAME,
-        usage: [
-          "alphafox version",
-          "alphafox doctor",
-          "alphafox install [--no-auth|--dry-run]",
-          "alphafox update [--check|--version VERSION]",
-          "alphafox skills status|sync [--force --yes]",
-          "alphafox auth login [--no-wait|--device-code CODE|--browser]",
-          "alphafox auth status [--verify]",
-          "alphafox auth logout",
-          "alphafox whoami",
-          "alphafox profile list|use <name>",
-          "alphafox schema [operationId]",
-          "alphafox catalog",
-          "alphafox api METHOD PATH [--body JSON|--config @file]",
-          "alphafox engine-backtest run --experiment <uuid> --definition <id> --config @file --exchange <id> --range FROM..TO --initial-equity N [--verbose]",
-          "alphafox engine-backtest sweep --experiment <uuid> --definition <id> --config @file --axes @file --exchange <id> --range FROM..TO --initial-equity N --no-persist [--verbose]",
-          "alphafox cache status|clean [--tape|--runtime|--all]",
-          "alphafox resolve-symbols <query...> [--exchange binance] [--asset-class equity_perp]",
-          "alphafox hl_wallet export --address 0x… --from YYYY-MM-DD [--to YYYY-MM-DD] --out DIR",
-          "alphafox <domain> <resource> <action> [flags]",
-        ],
-      },
-      { format: flags.format, jq: flags.jq }
-    );
+  if (!cmd || cmd === "--help" || cmd === "-h" || (cmd === "help" && !args[0])) {
+    writeGeneralHelp(flags);
+    return 0;
+  }
+  const asksHelp = args.some((arg) => arg === "--help" || arg === "-h");
+  const help = commandHelp(cmd === "help" ? args[0]! : cmd);
+  if (help && (cmd === "help" || (asksHelp && !OWN_HELP.has(cmd)))) {
+    writeHelp(help, flags);
     return 0;
   }
 
@@ -244,7 +237,7 @@ export async function runCli(
       }
     }
     if (
-      cmd !== "version" &&
+      !["version", "--version", "-V"].includes(cmd) &&
       cmd !== "install" &&
       cmd !== "update" &&
       cmd !== "skills" &&
@@ -254,6 +247,8 @@ export async function runCli(
     }
     switch (cmd) {
       case "version":
+      case "--version":
+      case "-V":
         parseCommandFlags(args, {});
         return cmdVersion(flags);
       case "install":
@@ -297,6 +292,8 @@ export async function runCli(
         // (engine_backtest.experiments.*) still goes through the typed tree.
         return await cmdTyped(cmd, args, flags, env);
       }
+      case "help":
+        return await cmdTyped(args[0]!, [...args.slice(1), "--help"], flags, env);
       case "hl_wallet":
       case "hl-wallet":
         // The export walk is a built-in; every other hl_wallet read is typed.
@@ -313,34 +310,6 @@ export async function runCli(
   } catch (err) {
     writeThrownError(err);
   }
-}
-
-function writeThrownError(err: unknown): never {
-  const fields = (
-    err && typeof err === "object" ? err : {}
-  ) as Record<string, unknown>;
-  const text = (key: string): string | undefined =>
-    typeof fields[key] === "string" ? (fields[key] as string) : undefined;
-  const status =
-    fields.status === undefined ? undefined : Number(fields.status);
-  const type = text("type") ?? "runtime";
-  writeError(
-    {
-      type,
-      message: err instanceof Error ? err.message : String(err),
-      status,
-      subtype: text("subtype"),
-      hint: text("hint"),
-    },
-    {
-      exitCode:
-        status === 401 || status === 403
-          ? 77
-          : type === "usage"
-            ? undefined
-            : 1,
-    }
-  );
 }
 
 /** These commands change something and have no preview. */
@@ -374,45 +343,35 @@ async function cmdInstall(
     writeError({
       type: "usage",
       subtype: "unknown_install_flag",
-      message: `未知的 install 参数：${parsed.unknown.join(" ")}`,
-      hint: "用法：alphafox install [--no-auth] [--dry-run]",
+      message: t(
+        `未知的 install 参数：${parsed.unknown.join(" ")}`,
+        `Unknown install flag: ${parsed.unknown.join(" ")}`
+      ),
+      hint: `${t("用法：", "Usage: ")}alphafox install [--no-auth] [--dry-run]`,
     });
   }
   if (parsed.help) {
-    writeSuccess(installHelpData(), { format: flags.format, jq: flags.jq });
+    writeHelp(installHelpData(), flags);
     return 0;
   }
-  try {
-    const data = await runInstallWizard(
-      {
-        format: flags.format,
-        yes: flags.yes,
-        dryRun: flags.dryRun,
-        noInput: flags.noInput,
-        jq: flags.jq,
-        noAuth: parsed.noAuth,
-        help: false,
-      },
-      env
-    );
-    writeSuccess(data, { format: flags.format, jq: flags.jq });
-    return data.auth.action === "failed" ||
-      data.skills.action === "blocked" ||
-      (data.skills.blocked?.length ?? 0) > 0
-      ? 1
-      : 0;
-  } catch (err) {
-    if (isInstallError(err)) {
-      writeError({
-        type: err.type,
-        subtype: err.subtype,
-        message: err.message,
-        hint: err.hint,
-        details: err.details,
-      });
-    }
-    throw err;
-  }
+  const data = await runInstallWizard(
+    {
+      format: flags.format,
+      yes: flags.yes,
+      dryRun: flags.dryRun,
+      noInput: flags.noInput,
+      jq: flags.jq,
+      noAuth: parsed.noAuth,
+      help: false,
+    },
+    env
+  );
+  writeSuccess(data, { format: flags.format, jq: flags.jq });
+  return data.auth.action === "failed" ||
+    data.skills.action === "blocked" ||
+    (data.skills.blocked?.length ?? 0) > 0
+    ? 1
+    : 0;
 }
 
 function cmdVersion(flags: GlobalFlags): number {
@@ -434,7 +393,11 @@ function cmdVersion(flags: GlobalFlags): number {
       platform: process.platform,
       arch: process.arch,
     },
-    { format: flags.format, jq: flags.jq }
+    {
+      format: flags.format,
+      jq: flags.jq,
+      text: () => `${CLI_NAME} ${CLI_VERSION}`,
+    }
   );
   return compatibility.ok ? 0 : 1;
 }
@@ -500,7 +463,14 @@ function cmdDoctor(flags: GlobalFlags, env: NodeJS.ProcessEnv): number {
   const ok = checks.every((c) => c.ok);
   writeSuccess(
     { ok, profile: profile.name, checks },
-    { format: flags.format, jq: flags.jq }
+    {
+      format: flags.format,
+      jq: flags.jq,
+      text: () =>
+        pairs(
+          checks.map((check) => [`${check.ok ? "✓" : "✗"} ${check.name}`, check.detail])
+        ).join("\n"),
+    }
   );
   return ok ? 0 : 1;
 }
@@ -512,27 +482,11 @@ async function cmdWhoami(
   const profile = resolveProfile(flags.profile, env, {
     unsafeCustomEndpoint: flags.unsafeCustomEndpoint,
   });
-  const requestId = newRequestId();
   const res = await apiRequest(
-    {
-      method: "GET",
-      path: "/api/v1/me",
-      profile,
-      requestId,
-    },
+    { method: "GET", path: "/api/v1/me", profile },
     env
   );
-  if (res.status >= 400) {
-    writeError(
-      {
-        type: "http",
-        status: res.status,
-        message: extractErrorMessage(res.json, res.bodyText),
-        code: extractErrorCode(res.json),
-      },
-      { requestId: res.requestId, exitCode: res.status === 401 ? 77 : 1 }
-    );
-  }
+  if (res.status >= 400) throw apiError(res);
   writeSuccess(res.json, { requestId: res.requestId, format: flags.format, jq: flags.jq });
   return 0;
 }
@@ -686,11 +640,55 @@ async function cmdAuth(
   });
 }
 
+function finishLogin(
+  res: ApiResponse,
+  profile: ProfileConfig,
+  flags: GlobalFlags,
+  env: NodeJS.ProcessEnv,
+  flow?: string
+): number {
+  const tokens = extractTokenPair(res.json);
+  saveTokens(
+    profile.name,
+    {
+      accessToken: tokens.access_token,
+      refreshToken: tokens.refresh_token,
+      expiresAt: Date.now() + (tokens.expires_in ?? 600) * 1000,
+      environment: profile.name,
+      issuer: profile.issuer,
+      audience: profile.audience,
+      clientId: profile.clientId,
+      scopes: (tokens.scope ?? "openid profile").split(/\s+/),
+    },
+    env
+  );
+  writeSuccess(
+    {
+      authenticated: true,
+      flow,
+      profile: profile.name,
+      accessTokenFingerprint: tokenFingerprint(tokens.access_token),
+      expiresIn: tokens.expires_in,
+    },
+    {
+      format: flags.format,
+      jq: flags.jq,
+      requestId: res.requestId,
+      text: () => signedInText(profile.name),
+    }
+  );
+  return 0;
+}
+
+function signedInText(profile: string): string {
+  return t(`已登录（${profile}）。`, `Signed in (${profile}).`);
+}
+
 async function cmdAuthLogin(
   args: string[],
   flags: GlobalFlags,
   env: NodeJS.ProcessEnv,
-  profile: ReturnType<typeof resolveProfile>
+  profile: ProfileConfig
 ): Promise<number> {
   const parsed = parseCommandFlags(args, {
     switches: ["--no-wait", "--browser", "--pkce"],
@@ -731,42 +729,8 @@ async function cmdAuthLogin(
       },
       env
     );
-    if (res.status >= 400) {
-      writeError(
-        {
-          type: "auth",
-          status: res.status,
-          message: extractErrorMessage(res.json, res.bodyText),
-        },
-        { requestId: res.requestId }
-      );
-    }
-    const tokens = extractTokenPair(res.json);
-    saveTokens(
-      profile.name,
-      {
-        accessToken: tokens.access_token,
-        refreshToken: tokens.refresh_token,
-        expiresAt: Date.now() + (tokens.expires_in ?? 600) * 1000,
-        environment: profile.name,
-        issuer: profile.issuer,
-        audience: profile.audience,
-        clientId: profile.clientId,
-        scopes: (tokens.scope ?? "openid profile").split(/\s+/),
-      },
-      env
-    );
-    writeSuccess(
-      {
-        authenticated: true,
-        flow: "authorization_code_pkce",
-        profile: profile.name,
-        accessTokenFingerprint: tokenFingerprint(tokens.access_token),
-        expiresIn: tokens.expires_in,
-      },
-      { format: flags.format, jq: flags.jq, requestId: res.requestId }
-    );
-    return 0;
+    if (res.status >= 400) throw apiError(res);
+    return finishLogin(res, profile, flags, env, "authorization_code_pkce");
   }
 
   if (deviceCode) {
@@ -794,37 +758,8 @@ async function cmdAuthLogin(
       );
       return 0;
     }
-    if (res.status >= 400) {
-      writeError(
-        {
-          type: "auth",
-          status: res.status,
-          message: extractErrorMessage(res.json, res.bodyText),
-        },
-        { requestId: res.requestId }
-      );
-    }
-    const tokens = extractTokenPair(res.json);
-    saveTokens(profile.name, {
-      accessToken: tokens.access_token,
-      refreshToken: tokens.refresh_token,
-      expiresAt: Date.now() + (tokens.expires_in ?? 600) * 1000,
-      environment: profile.name,
-      issuer: profile.issuer,
-      audience: profile.audience,
-      clientId: profile.clientId,
-      scopes: (tokens.scope ?? "openid profile").split(/\s+/),
-    }, env);
-    writeSuccess(
-      {
-        authenticated: true,
-        profile: profile.name,
-        accessTokenFingerprint: tokenFingerprint(tokens.access_token),
-        expiresIn: tokens.expires_in,
-      },
-      { format: flags.format, jq: flags.jq, requestId: res.requestId }
-    );
-    return 0;
+    if (res.status >= 400) throw apiError(res);
+    return finishLogin(res, profile, flags, env);
   }
 
   // Start device flow (default headless path)
@@ -842,16 +777,7 @@ async function cmdAuthLogin(
       },
       env
     );
-    if (res.status >= 400) {
-      writeError(
-        {
-          type: "auth",
-          status: res.status,
-          message: extractErrorMessage(res.json, res.bodyText),
-        },
-        { requestId: res.requestId }
-      );
-    }
+    if (res.status >= 400) throw apiError(res);
     const data = res.json as Record<string, unknown>;
     writeSuccess(
       {
@@ -866,68 +792,60 @@ async function cmdAuthLogin(
         next:
           "Open verification_uri, approve, then: alphafox auth login --device-code <device_code>",
       },
-      { format: flags.format, jq: flags.jq, requestId: res.requestId }
+      {
+        format: flags.format,
+        jq: flags.jq,
+        requestId: res.requestId,
+        text: () =>
+          [
+            t("在浏览器打开下面的地址，核对验证码后同意登录：", "Open this address in a browser, compare the code and approve:"),
+            "",
+            `  ${String(data.verification_uri_complete ?? data.verification_uri)}`,
+            `  ${t("验证码", "Code")}  ${String(data.user_code)}`,
+            "",
+            noWait
+              ? `${t("同意后运行：", "Then run:")} alphafox auth login --device-code ${String(data.device_code)}`
+              : t("正在等待你同意…", "Waiting for your approval…"),
+          ].join("\n"),
+      }
     );
     if (noWait) {
       return 0;
     }
     // poll
     const code = String(data.device_code);
-    const interval = Number(data.interval ?? 5) * 1000;
+    let interval = Number(data.interval ?? 5) * 1000;
     const deadline = Date.now() + Number(data.expires_in ?? 600) * 1000;
     while (Date.now() < deadline) {
       await sleep(interval);
-      const poll = await apiRequest(
-        {
-          method: "POST",
-          path: "/api/auth/oauth/device/token",
-          profile,
-          skipAuth: true,
-          body: {
-            grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-            device_code: code,
-            client_id: profile.clientId,
+      let poll: ApiResponse;
+      try {
+        poll = await apiRequest(
+          {
+            method: "POST",
+            path: "/api/auth/oauth/device/token",
+            profile,
+            skipAuth: true,
+            body: {
+              grant_type: "urn:ietf:params:oauth:grant-type:device_code",
+              device_code: code,
+              client_id: profile.clientId,
+            },
           },
-        },
-        env
-      );
-      if (isPending(poll.json)) {
+          env
+        );
+      } catch (err) {
+        // A short network failure must not end a sign-in that is still open.
+        if (err instanceof CliError && err.type === "network") continue;
+        throw err;
+      }
+      if (isPending(poll.json)) continue;
+      if ((poll.json as { error?: unknown } | null)?.error === "slow_down") {
+        interval += 5_000;
         continue;
       }
-      if (poll.status >= 400) {
-        writeError(
-          {
-            type: "auth",
-            status: poll.status,
-            message: extractErrorMessage(poll.json, poll.bodyText),
-          },
-          { requestId: poll.requestId }
-        );
-      }
-      const tokens = extractTokenPair(poll.json);
-      saveTokens(
-        profile.name,
-        {
-          accessToken: tokens.access_token,
-          refreshToken: tokens.refresh_token,
-          expiresAt: Date.now() + (tokens.expires_in ?? 600) * 1000,
-          environment: profile.name,
-          issuer: profile.issuer,
-          audience: profile.audience,
-          clientId: profile.clientId,
-          scopes: (tokens.scope ?? "openid profile").split(/\s+/),
-        },
-        env
-      );
-      writeSuccess(
-        {
-          authenticated: true,
-          profile: profile.name,
-          accessTokenFingerprint: tokenFingerprint(tokens.access_token),
-        },
-        { format: flags.format, jq: flags.jq, requestId: poll.requestId }
-      );
-      return 0;
+      if (poll.status >= 400) throw apiError(poll);
+      return finishLogin(poll, profile, flags, env);
     }
     writeError({
       type: "auth",
@@ -965,7 +883,12 @@ async function cmdAuthLogin(
         accessTokenFingerprint: result.accessTokenFingerprint,
         expiresIn: result.expiresIn,
       },
-      { format: flags.format, jq: flags.jq, requestId: result.requestId }
+      {
+        format: flags.format,
+        jq: flags.jq,
+        requestId: result.requestId,
+        text: () => signedInText(profile.name),
+      }
     );
     return 0;
   }
@@ -1026,7 +949,11 @@ function cmdSchema(args: string[], flags: GlobalFlags): number {
         maxCliVersion: COMPATIBILITY_RANGE.maxCliVersion,
         operations: CATALOG_OPERATIONS.map((o) => o.operationId),
       },
-      { format: flags.format, jq: flags.jq }
+      {
+        format: flags.format,
+        jq: flags.jq,
+        text: () => operationsText(CATALOG_OPERATIONS),
+      }
     );
     return 0;
   }
@@ -1037,14 +964,17 @@ function cmdSchema(args: string[], flags: GlobalFlags): number {
       type: "not_found",
       message: `Unknown operationId: ${operationId}`,
       status: 404,
+      hint: didYouMean([operationId]),
     });
   }
+  const examples = typedCommandExample(op);
   writeSuccess(
+    { ...schema, examples },
     {
-      ...schema,
-      examples: typedCommandExample(op),
-    },
-    { format: flags.format, jq: flags.jq }
+      format: flags.format,
+      jq: flags.jq,
+      text: () => operationText(op, examples, schema.request.body),
+    }
   );
   return 0;
 }
@@ -1104,7 +1034,7 @@ async function cmdApi(
   body = validated.body;
   const risk = inferRawApiRisk(method, catalogHit?.risk);
   const start = describeTradingStart(catalogHit?.operationId, body);
-  if (!confirmed(risk, `api ${method} ${path}`, start, flags)) return 10;
+  if (!(await confirmed(risk, `api ${method} ${path}`, start, flags))) return 10;
 
   if (flags.dryRun) {
     writeSuccess(
@@ -1134,17 +1064,7 @@ async function cmdApi(
     },
     env
   );
-  if (res.status >= 400) {
-    writeError(
-      {
-        type: "http",
-        status: res.status,
-        message: extractErrorMessage(res.json, res.bodyText),
-        code: extractErrorCode(res.json),
-      },
-      { requestId: res.requestId, exitCode: res.status === 401 ? 77 : 1 }
-    );
-  }
+  if (res.status >= 400) throw apiError(res);
   writeSuccess(res.json, {
     requestId: res.requestId,
     format: flags.format,
@@ -1155,41 +1075,38 @@ async function cmdApi(
 }
 
 function readRequestBody(values: ReadonlyMap<string, string>): unknown {
-  try {
-    return loadRequestBody({
-      body: values.get("--body"),
-      config: values.get("--config"),
-    });
-  } catch (err) {
-    if (isRequestBodyError(err)) {
-      writeError({
-        type: err.type,
-        subtype: err.subtype,
-        message: err.message,
-        hint: err.hint,
-      });
-    }
-    throw err;
-  }
+  return loadRequestBody({
+    body: values.get("--body"),
+    config: values.get("--config"),
+  });
 }
 
-/** False when `--yes` is missing; the reason is then on stderr. */
-function confirmed(
+/** False without `--yes` or a yes at the terminal; the reason is then on stderr. */
+async function confirmed(
   risk: string,
   action: string,
   start: TradingStart | null,
   flags: GlobalFlags
-): boolean {
-  const gate = assertHighRiskConfirmation({
+): Promise<boolean> {
+  const { allowed, error } = assertHighRiskConfirmation({
     risk,
     yes: flags.yes,
     dryRun: flags.dryRun,
     action,
   });
-  if (gate.allowed || !gate.error) return true;
-  const error = start ? { ...gate.error, details: start } : gate.error;
-  process.stderr.write(`${JSON.stringify(errorEnvelope(error))}\n`);
+  if (allowed || !error) return true;
+  const reason = [error.message, start?.notice].filter(Boolean).join("\n");
+  if (await askToContinue(reason, flags)) return true;
+  printError(start ? { ...error, details: start } : error);
   return false;
+}
+
+/** Commands close to the one that does not exist. */
+function didYouMean(tokens: readonly string[]): string {
+  const commands = suggestCommands(tokens);
+  return commands.length > 0
+    ? ["Did you mean:", ...commands.map((command) => `  ${command}`)].join("\n")
+    : "Run alphafox help to see all commands.";
 }
 
 async function cmdTyped(
@@ -1215,7 +1132,11 @@ async function cmdTyped(
           examples: typedCommandExample(op),
         })),
       },
-      { format: flags.format, jq: flags.jq }
+      {
+        format: flags.format,
+        jq: flags.jq,
+        text: () => operationsText(resolved.operations),
+      }
     );
     return 0;
   }
@@ -1227,12 +1148,11 @@ async function cmdTyped(
     });
   }
   if (resolved.kind === "missing") {
-    writeError({
-      type: "not_found",
-      message: `No catalog operation for ${resolved.prefix || domain}`,
-      status: 404,
-      hint: "Run alphafox schema for operationIds",
-    });
+    throw new UsageError(
+      "unknown_command",
+      `Unknown command: ${[domain, ...args.filter((arg) => !arg.startsWith("-"))].join(" ")}`,
+      didYouMean(resolved.prefix.split("."))
+    );
   }
   if (resolved.help) {
     return cmdSchema([resolved.operation.operationId], flags);
@@ -1292,7 +1212,7 @@ async function invokeOperation(
   }
   const body = validated.body;
   const start = describeTradingStart(operationId, body);
-  if (!confirmed(op.risk, operationId, start, flags)) return 10;
+  if (!(await confirmed(op.risk, operationId, start, flags))) return 10;
 
   const profile = resolveProfile(flags.profile, env, {
     unsafeCustomEndpoint: flags.unsafeCustomEndpoint,
@@ -1326,17 +1246,7 @@ async function invokeOperation(
     },
     env
   );
-  if (res.status >= 400) {
-    writeError(
-      {
-        type: "http",
-        status: res.status,
-        message: extractErrorMessage(res.json, res.bodyText),
-        code: extractErrorCode(res.json),
-      },
-      { requestId: res.requestId }
-    );
-  }
+  if (res.status >= 400) throw apiError(res);
   writeSuccess(res.json, {
     requestId: res.requestId,
     format: flags.format,
@@ -1385,35 +1295,6 @@ function isPending(json: unknown): boolean {
   );
 }
 
-function extractErrorMessage(json: unknown, fallback: string): string {
-  if (json && typeof json === "object") {
-    const o = json as Record<string, unknown>;
-    if (typeof o.message === "string") return o.message;
-    if (typeof o.detail === "string") return o.detail;
-    if (typeof o.error === "string") return o.error;
-    if (o.error && typeof o.error === "object") {
-      const e = o.error as Record<string, unknown>;
-      if (typeof e.message === "string") return e.message;
-    }
-  }
-  return fallback || "Request failed";
-}
-
-function extractErrorCode(json: unknown): string | number | undefined {
-  if (json && typeof json === "object") {
-    const o = json as Record<string, unknown>;
-    if (typeof o.code === "string" || typeof o.code === "number") return o.code;
-    if (o.error && typeof o.error === "object") {
-      const e = o.error as Record<string, unknown>;
-      if (typeof e.code === "string" || typeof e.code === "number") return e.code;
-    }
-  }
-  return undefined;
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
-
-// silence unused import in some builds
-void successEnvelope;

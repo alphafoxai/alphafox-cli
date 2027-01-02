@@ -749,8 +749,8 @@ describe("engine-backtest sweep persist payload", () => {
     assert.equal(persist.includes("backtests."), false);
     assert.equal(command.includes("backtests."), false);
     assert.equal(command.includes("/runs"), false);
-    assert.equal(command.includes("runs.create"), false);
-    assert.ok(command.includes("sweepsPath"));
+    assert.equal(command.includes("saveRun"), false);
+    assert.ok(command.includes("saveSweep"));
   });
 
   it("opens the Experiment Sweep tab", () => {
@@ -979,6 +979,7 @@ describe("engine-backtest sweep execute", () => {
       "engine-backtest",
       "run-command.js"
     );
+    const envelopePath = join(__dirname, "..", "src", "envelope.js");
     const argv = [
       "sweep",
       ...sweepArgv(["--no-persist", "--config-schema-version", "4"]),
@@ -996,6 +997,7 @@ describe("engine-backtest sweep execute", () => {
     };
     const script = `
       const { cmdEngineBacktest } = require(${JSON.stringify(commandPath)});
+      const { writeThrownError } = require(${JSON.stringify(envelopePath)});
       const unexpected = () => { throw new Error("execution must not start"); };
       cmdEngineBacktest(${JSON.stringify(argv)}, ${JSON.stringify(FLAGS)}, ${JSON.stringify(isolatedEnv())}, {
         createNodeBacktestClient: () => ({
@@ -1006,7 +1008,7 @@ describe("engine-backtest sweep execute", () => {
         loadTape: unexpected,
         assembleScenario: unexpected,
         resolveTapeExchange: unexpected,
-      });
+      }).catch(writeThrownError);
     `;
     const launched = spawnSync(process.execPath, ["-e", script], {
       encoding: "utf8",

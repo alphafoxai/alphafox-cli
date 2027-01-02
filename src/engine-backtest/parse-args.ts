@@ -1,3 +1,4 @@
+import { missingExperiment } from "./api";
 import { EngineBacktestError } from "./errors";
 import {
   ENGINE_BACKTEST_DEFAULT_REPLAY_TIMEFRAME,
@@ -19,18 +20,22 @@ import {
 } from "./types";
 
 const DAY_MS = 86_400_000;
+/** What the website starts with. */
+const DEFAULT_INITIAL_EQUITY = 10_000;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIERS = new Set<SubscriptionTier>(["free", "pro", "pro_max"]);
 const DATA_QUALITY = new Set<DataQualityMode>(["strict", "basic"]);
 const PRICE_PATHS = new Set(["ohlc_path_4", "close_only"]);
 
 export const ENGINE_BACKTEST_RUN_USAGE = [
-  "alphafox engine-backtest run --experiment <uuid> --definition <id> --config @file.json --exchange <id> --range YYYY-MM-DD..YYYY-MM-DD --initial-equity N [--replay-timeframe 1m] [--verbose]",
-  "alphafox engine-backtest run --create-experiment --name <name> --definition <id> --config @file.json --exchange <id> --from YYYY-MM-DD --to YYYY-MM-DD --initial-equity N",
+  "alphafox engine-backtest run --definition <id> --config @file.json --exchange <id> --range 30d --no-persist",
+  "alphafox engine-backtest run --experiment <uuid> --definition <id> --config @file.json --exchange <id> --range YYYY-MM-DD..YYYY-MM-DD [--initial-equity 10000] [--replay-timeframe 1m] [--verbose]",
+  "alphafox engine-backtest run --create-experiment --name <name> --definition <id> --config @file.json --exchange <id> --from YYYY-MM-DD --to YYYY-MM-DD",
 ];
 
 export const ENGINE_BACKTEST_SWEEP_USAGE = [
-  "alphafox engine-backtest sweep --experiment <uuid> --definition <id> --config @file.json --axes @axes.json --exchange <id> --range YYYY-MM-DD..YYYY-MM-DD --initial-equity N [--no-persist] [--mode neighborhood|range] [--search-mode standard|fast] [--concurrency N] [--verbose]",
+  "alphafox engine-backtest sweep --definition <id> --config @file.json --axes @axes.json --exchange <id> --range 30d --no-persist [--mode neighborhood|range] [--search-mode standard|fast] [--concurrency N] [--verbose]",
+  "alphafox engine-backtest sweep --experiment <uuid> --definition <id> --config @file.json --axes @axes.json --exchange <id> --range YYYY-MM-DD..YYYY-MM-DD",
 ];
 
 const SWEEP_MODES = new Set<SweepMode>(["neighborhood", "range"]);
@@ -91,15 +96,50 @@ export function parseInclusiveUtcDateRange(
   return { rangeStart, rangeEnd, fromMs, toMs };
 }
 
-export function parseRangeFlag(raw: string): InclusiveUtcDateRange {
+const RECENT = /^(?:last[-_ ]?)?(\d+)(d|w|mo|y)$/i;
+
+/** `2026-11-01..2026-11-30`, or `30d`, `8w`, `6mo`, `1y` up to yesterday. */
+export function parseRangeFlag(
+  raw: string,
+  now: number = Date.now()
+): InclusiveUtcDateRange {
+  const recent = RECENT.exec(raw.trim());
+  if (recent) return recentRange(Number(recent[1]), recent[2]!.toLowerCase(), now);
   const parts = raw.split("..");
   if (parts.length !== 2 || !parts[0] || !parts[1]) {
     usage(
-      `--range must be YYYY-MM-DD..YYYY-MM-DD (got ${raw})`,
+      `--range must be YYYY-MM-DD..YYYY-MM-DD or a length like 30d, 8w, 6mo, 1y (got ${raw})`,
       "invalid_range"
     );
   }
   return parseInclusiveUtcDateRange(parts[0], parts[1]);
+}
+
+/** Ends yesterday: today is not over, so its result would change by the minute. */
+function recentRange(
+  count: number,
+  unit: string,
+  now: number
+): InclusiveUtcDateRange {
+  const end = new Date(Math.floor(now / DAY_MS) * DAY_MS - DAY_MS);
+  const start = new Date(end);
+  if (unit === "d") start.setUTCDate(start.getUTCDate() - count + 1);
+  else if (unit === "w") start.setUTCDate(start.getUTCDate() - count * 7 + 1);
+  else {
+    const months = unit === "y" ? count * 12 : count;
+    const day = end.getUTCDate();
+    start.setUTCDate(1);
+    start.setUTCMonth(start.getUTCMonth() - months);
+    const lastDay = new Date(
+      Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0)
+    ).getUTCDate();
+    start.setUTCDate(Math.min(day, lastDay) + 1);
+  }
+  if (count < 1 || Number.isNaN(start.getTime()) || start.getUTCFullYear() < 2000) {
+    usage(`--range ${count}${unit} is not a usable length`, "invalid_range");
+  }
+  const day = (date: Date): string => date.toISOString().slice(0, 10);
+  return parseInclusiveUtcDateRange(day(start), day(end));
 }
 
 export function parseExecutionModelJson(raw: string): Partial<ExecutionModel> {
@@ -153,7 +193,7 @@ export function parseEngineBacktestRunArgs(
   let rangeRaw: string | undefined;
   let from: string | undefined;
   let to: string | undefined;
-  let initialEquity: number | undefined;
+  let initialEquity = DEFAULT_INITIAL_EQUITY;
   let tier: SubscriptionTier | undefined;
   let dataQualityMode: DataQualityMode = DEFAULT_DATA_QUALITY_MODE;
   let configSchemaVersion: number | undefined;
@@ -303,9 +343,6 @@ export function parseEngineBacktestRunArgs(
   if (!exchange) {
     usage("--exchange is required", "missing_exchange");
   }
-  if (initialEquity === undefined) {
-    usage("--initial-equity is required", "missing_equity");
-  }
 
   let range: InclusiveUtcDateRange | undefined;
   if (rangeRaw) {
@@ -322,12 +359,7 @@ export function parseEngineBacktestRunArgs(
     usage("--range or --from/--to is required", "missing_range");
   }
 
-  if (!experimentId && !createExperiment) {
-    usage(
-      "Provide --experiment <uuid> or --create-experiment --name <name>",
-      "missing_experiment"
-    );
-  }
+  if (persist && !experimentId && !createExperiment) throw missingExperiment();
   if (createExperiment && !name?.trim()) {
     usage("--create-experiment requires --name", "missing_experiment_name");
   }

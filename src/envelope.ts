@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync, type SpawnSyncReturns } from "node:child_process";
 
+import { t } from "./output/language";
+import { plainText, renderText } from "./output/text";
+
 export type ExitCode =
   | 0
   | 1
@@ -77,19 +80,26 @@ export function writeSuccess(
     readonly requestId?: string;
     readonly format?: "json" | "jsonl" | "text";
     readonly jq?: string;
+    /** What `--format text` shows instead of all fields. */
+    readonly text?: () => string;
   } = {}
 ): void {
   const envelope = successEnvelope(data, options.meta, options.requestId);
-  const rendered =
-    options.format === "text" && data && typeof data === "object"
-      ? `${JSON.stringify(envelope, null, 2)}\n`
-      : `${JSON.stringify(envelope)}\n`;
   if (options.jq?.trim()) {
     const filtered = applyJqFilter(envelope, options.jq.trim());
     process.stdout.write(filtered.endsWith("\n") ? filtered : `${filtered}\n`);
     return;
   }
-  process.stdout.write(rendered);
+  if (options.format !== "text") {
+    process.stdout.write(`${JSON.stringify(envelope)}\n`);
+    return;
+  }
+  const notice = options.meta?.notice;
+  process.stdout.write(
+    `${options.text?.() ?? renderText(data)}\n${
+      typeof notice === "string" ? `\n${notice}\n` : ""
+    }`
+  );
 }
 
 export function applyJqFilter(
@@ -140,6 +150,38 @@ export function applyJqFilter(
   return result.stdout;
 }
 
+let readableErrors = false;
+
+/** Errors for a person at the terminal instead of one line of JSON. */
+export function setReadableErrors(readable: boolean): void {
+  readableErrors = readable;
+}
+
+/** One error on stderr, without leaving the program. */
+export function printError(error: ErrorBody, requestId?: string): void {
+  process.stderr.write(
+    readableErrors
+      ? errorText(error, requestId)
+      : `${JSON.stringify(errorEnvelope(error, requestId))}\n`
+  );
+}
+
+function errorText(error: ErrorBody, requestId?: string): string {
+  const notice = (error.details as { notice?: unknown } | undefined)?.notice;
+  const code = [error.code ?? error.subtype, error.status].filter(Boolean);
+  return [
+    `${t("错误：", "Error: ")}${plainText(error.message)}`,
+    typeof notice === "string" ? notice : "",
+    error.hint ? plainText(error.hint) : "",
+    requestId && (error.status ?? 0) >= 400
+      ? `(${[...code, t(`请求编号 ${requestId}`, `request ${requestId}`)].join(", ")})`
+      : "",
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .concat("\n");
+}
+
 export function writeError(
   error: ErrorBody,
   options: {
@@ -147,14 +189,16 @@ export function writeError(
     readonly exitCode?: number;
   } = {}
 ): never {
-  const envelope = errorEnvelope(error, options.requestId);
-  process.stderr.write(`${JSON.stringify(envelope)}\n`);
+  printError(error, options.requestId);
   process.exit(options.exitCode ?? mapErrorToExitCode(error));
 }
 
 export function mapErrorToExitCode(error: ErrorBody): number {
   if (error.type === "confirmation") {
     return 10;
+  }
+  if (error.type === "network") {
+    return 69;
   }
   if (error.status === 401) {
     return 77;
@@ -189,4 +233,26 @@ export function parseJsonEnvelope(text: string): SuccessEnvelope | ErrorEnvelope
     throw new Error("Invalid envelope: missing ok field");
   }
   return parsed;
+}
+
+/** Prints whatever a command threw and leaves with its exit code. */
+export function writeThrownError(err: unknown): never {
+  const fields = (err && typeof err === "object" ? err : {}) as Partial<
+    Record<keyof ErrorBody | "requestId", unknown>
+  >;
+  const text = (key: "type" | "subtype" | "hint" | "requestId"): string | undefined =>
+    typeof fields[key] === "string" ? fields[key] : undefined;
+  const { code } = fields;
+  writeError(
+    {
+      type: text("type") ?? "runtime",
+      subtype: text("subtype"),
+      code: typeof code === "string" || typeof code === "number" ? code : undefined,
+      message: err instanceof Error ? err.message : String(err),
+      hint: text("hint"),
+      status: fields.status === undefined ? undefined : Number(fields.status),
+      details: fields.details,
+    },
+    { requestId: text("requestId") }
+  );
 }

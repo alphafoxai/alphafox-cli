@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
+import { t } from "../output/language";
 import { CLI_PACKAGE, CLI_VERSION } from "../version";
 import { loadAndVerifySkillsManifest } from "../skills/manager";
 import { syncCurrentSkills } from "../skills/run-command";
@@ -67,7 +68,9 @@ export function nextSteps(input: {
   readonly auth: InstallAuthStep;
   readonly dryRun: boolean;
 }): string[] {
-  const steps = ["请重启 AI 工具，以便加载刚安装的 Skills。"];
+  const steps = [
+    t("请重启 AI 工具，以便加载刚安装的 Skills。", "Restart your AI tool so that it loads the new Skills."),
+  ];
   if (input.auth.action === "skipped" || input.auth.action === "planned") {
     steps.push(
       "alphafox auth login --browser --format json --no-input",
@@ -76,11 +79,14 @@ export function nextSteps(input: {
   }
   steps.push(
     "alphafox doctor --format json --no-input",
-    `Agent 安装指南：${AGENT_INSTALL_GUIDE_BLOB_URL}`,
-    "登录并重启后，按 alphafox skill 的 After install 向用户展示新人引导。"
+    `${t("Agent 安装指南：", "Guide for agents: ")}${AGENT_INSTALL_GUIDE_BLOB_URL}`,
+    t(
+      "登录并重启后，按 alphafox skill 的 After install 向用户展示新人引导。",
+      "After the sign-in and the restart, show the introduction from After install in the alphafox skill."
+    )
   );
   if (input.dryRun) {
-    steps.unshift("这是 --dry-run，去掉该参数再运行才会真正安装。");
+    steps.unshift(t("这是 --dry-run，去掉该参数再运行才会真正安装。", "This was a --dry-run. Run it without the flag to install."));
   }
   return steps;
 }
@@ -90,7 +96,7 @@ export async function runInstallWizard(
   env: NodeJS.ProcessEnv = process.env,
   runner: InstallRunner = createDefaultInstallRunner(env, defaultSearchDirs())
 ): Promise<InstallResult> {
-  runner.log("正在安装 AlphaFox CLI…");
+  runner.log(t("正在安装 AlphaFox CLI…", "Installing the AlphaFox CLI…"));
 
   const installedVer = await readGloballyInstalledVersion(runner);
   const latestVer = await readLatestVersion(runner);
@@ -188,7 +194,7 @@ async function stepInstallCli(
 ): Promise<InstallCliStep> {
   const { installedVer, latestVer, needsUpgrade } = versions;
   if (installedVer && !needsUpgrade) {
-    runner.log(`已安装（${installedVer}），已跳过`);
+    runner.log(t(`已安装（${installedVer}），已跳过`, `Already installed (${installedVer})`));
     return {
       action: flags.dryRun ? "planned" : "skipped",
       version: installedVer,
@@ -199,8 +205,11 @@ async function stepInstallCli(
   if (flags.dryRun) {
     runner.log(
       needsUpgrade
-        ? `将升级 ${CLI_PACKAGE}（${installedVer} → ${latestVer ?? "latest"}）`
-        : `将全局安装 ${CLI_PACKAGE}`
+        ? t(
+            `将升级 ${CLI_PACKAGE}（${installedVer} → ${latestVer ?? "latest"}）`,
+            `Would upgrade ${CLI_PACKAGE} (${installedVer} → ${latestVer ?? "latest"})`
+          )
+        : t(`将全局安装 ${CLI_PACKAGE}`, `Would install ${CLI_PACKAGE} globally`)
     );
     return {
       action: "planned",
@@ -211,8 +220,11 @@ async function stepInstallCli(
 
   runner.log(
     needsUpgrade
-      ? `正在升级 ${CLI_PACKAGE}（${installedVer} → ${latestVer}）…`
-      : `正在全局安装 ${CLI_PACKAGE}…`
+      ? t(
+          `正在升级 ${CLI_PACKAGE}（${installedVer} → ${latestVer}）…`,
+          `Upgrading ${CLI_PACKAGE} (${installedVer} → ${latestVer})…`
+        )
+      : t(`正在全局安装 ${CLI_PACKAGE}…`, `Installing ${CLI_PACKAGE} globally…`)
   );
   try {
     await runner.exec("npm", ["install", "-g", CLI_PACKAGE], {
@@ -222,13 +234,15 @@ async function stepInstallCli(
     throw new InstallError({
       type: "install",
       subtype: "npm_global_failed",
-      message: `全局安装 ${CLI_PACKAGE} 失败。`,
+      message: t(`全局安装 ${CLI_PACKAGE} 失败。`, `Installing ${CLI_PACKAGE} globally failed.`),
       hint: `npm install -g ${CLI_PACKAGE}`,
       details: err instanceof Error ? err.message : String(err),
     });
   }
   const after = (await readGloballyInstalledVersion(runner)) ?? latestVer ?? CLI_VERSION;
-  runner.log(needsUpgrade ? `已升级到 ${after}` : "已全局安装");
+  runner.log(needsUpgrade
+      ? t(`已升级到 ${after}`, `Upgraded to ${after}`)
+      : t("已全局安装", "Installed globally"));
   return {
     action: needsUpgrade ? "upgraded" : "installed",
     version: after,
@@ -280,8 +294,14 @@ async function stepInstallSkills(
   const manifest = loadAndVerifySkillsManifest(source);
   runner.log(
     flags.dryRun
-      ? `将同步 Skills ${manifest.packageVersion}（${source}）`
-      : `正在同步 AI Skills ${manifest.packageVersion}…`
+      ? t(
+          `将同步 Skills ${manifest.packageVersion}（${source}）`,
+          `Would sync Skills ${manifest.packageVersion} (${source})`
+        )
+      : t(
+          `正在同步 AI Skills ${manifest.packageVersion}…`,
+          `Syncing the agent Skills ${manifest.packageVersion}…`
+        )
   );
   try {
     const result = await syncCurrentSkills(
@@ -301,12 +321,18 @@ async function stepInstallSkills(
               : "installed";
     runner.log(
       action === "skipped"
-        ? "Skills 已是当前版本，已跳过"
+        ? t("Skills 已是当前版本，已跳过", "The Skills are up to date")
         : action === "blocked"
-          ? `检测到本地修改，未覆盖：${result.blocked.join(", ")}`
+          ? t(
+              `检测到本地修改，未覆盖：${result.blocked.join(", ")}`,
+              `Changed on this computer and kept: ${result.blocked.join(", ")}`
+            )
           : flags.dryRun
-            ? `将同步 ${result.updated.length} 个 Skills`
-            : `Skills 已同步（${source}）`
+            ? t(
+                `将同步 ${result.updated.length} 个 Skills`,
+                `Would sync ${result.updated.length} Skills`
+              )
+            : t(`Skills 已同步（${source}）`, `Skills synced (${source})`)
     );
     return {
       action,
@@ -329,7 +355,7 @@ async function stepInstallSkills(
         err && typeof err === "object" && "subtype" in err
           ? String((err as { subtype: unknown }).subtype)
           : "skills_sync_failed",
-      message: "同步 Agent Skills 失败。",
+      message: t("同步 Agent Skills 失败。", "Syncing the agent Skills failed."),
       hint: `alphafox skills sync --format json --no-input`,
       details: err instanceof Error ? err.message : String(err),
     });
@@ -369,20 +395,20 @@ async function stepAuth(
       return { action: "planned", reason: "non-interactive" };
     }
     runner.log(
-      "要完成安装，请运行：\n  alphafox auth login --browser\n  alphafox auth login --no-wait --format json --no-input"
+      `${t("要完成安装，请运行：", "To finish, run:")}\n  alphafox auth login --browser\n  alphafox auth login --no-wait --format json --no-input`
     );
     return { action: "skipped", reason: "non-interactive" };
   }
   if (flags.dryRun) {
-    runner.log("将提示运行 alphafox auth login --browser");
+    runner.log(t("将提示运行 alphafox auth login --browser", "Would offer alphafox auth login --browser"));
     return { action: "planned", reason: "tty" };
   }
 
   const yes = await runner.confirm(
-    "现在登录，以便 Agent 可以调用公开 Application API？"
+    t("现在登录，以便 Agent 可以调用公开 Application API？", "Sign in now, so that agents can use your account?")
   );
   if (!yes) {
-    runner.log("已跳过登录。之后可运行 alphafox auth login。");
+    runner.log(t("已跳过登录。之后可运行 alphafox auth login。", "Not signed in. Run alphafox auth login later."));
     return { action: "skipped", reason: "declined" };
   }
 
@@ -391,8 +417,11 @@ async function stepAuth(
     throw new InstallError({
       type: "install",
       subtype: "cli_bin_missing",
-      message: "安装完成后找不到 alphafox 可执行文件。",
-      hint: "请确认 npm 全局 bin 目录在 PATH 中，然后运行 alphafox auth login --browser。",
+      message: t("安装完成后找不到 alphafox 可执行文件。", "Installed, but the alphafox command was not found."),
+      hint: t(
+        "请确认 npm 全局 bin 目录在 PATH 中，然后运行 alphafox auth login --browser。",
+        "Add the global bin directory of npm to PATH, then run alphafox auth login --browser."
+      ),
     });
   }
 
@@ -400,10 +429,10 @@ async function stepAuth(
     await runner.execInherit(bin, ["auth", "login", "--browser"], {
       timeoutMs: 10 * 60_000,
     });
-    runner.log("登录完成");
+    runner.log(t("登录完成", "Signed in"));
     return { action: "completed" };
   } catch (err) {
-    runner.log("登录失败。请运行 alphafox auth login --browser 重试。");
+    runner.log(t("登录失败。请运行 alphafox auth login --browser 重试。", "The sign-in failed. Run alphafox auth login --browser to try again."));
     return {
       action: "failed",
       reason: err instanceof Error ? err.message : String(err),
@@ -426,7 +455,10 @@ export function installHelpData(): {
       "alphafox install --dry-run",
     ],
     description:
-      "全局安装 @alphafox/cli，校验包内 Skills manifest，并把同版本 Agent Skills 同步到本机已检测到的 Agent（Cursor、Claude Code、Codex 等）的用户级目录。",
+      t(
+        "全局安装 @alphafox/cli，校验包内 Skills manifest，并把同版本 Agent Skills 同步到本机已检测到的 Agent（Cursor、Claude Code、Codex 等）的用户级目录。",
+        "Installs @alphafox/cli globally, checks its Skills manifest and syncs the Skills of the same version to the agents on this computer (Cursor, Claude Code, Codex and others)."
+      ),
     agentGuide: AGENT_INSTALL_GUIDE_BLOB_URL,
   };
 }

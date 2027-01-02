@@ -1,10 +1,12 @@
 import type { ProfileConfig } from "../config/profiles";
 import { resolveProfile } from "../config/profiles";
-import { writeError, writeSuccess } from "../envelope";
+import { writeHelp } from "../commands/help";
+import { writeSuccess } from "../envelope";
+import { apiError } from "../http/api-error";
 import type { ApiRequestOptions, ApiResponse } from "../http/client";
 import { apiRequest as defaultApiRequest } from "../http/client";
 import { extractMarketCatalog, marketSymbolsPath } from "./catalog";
-import { isResolveSymbolsError, ResolveSymbolsError } from "./errors";
+import { ResolveSymbolsError } from "./errors";
 import { resolveSymbolsExchangeId } from "./exchanges";
 import { indexCatalogSymbols, resolveQueryAgainstCatalog } from "./match";
 import {
@@ -28,28 +30,6 @@ export interface ResolveSymbolsRunDeps {
     options: ApiRequestOptions,
     env?: NodeJS.ProcessEnv
   ) => Promise<ApiResponse>;
-}
-
-function extractErrorMessage(json: unknown, fallback: string): string {
-  if (json && typeof json === "object") {
-    const o = json as Record<string, unknown>;
-    if (typeof o.message === "string") return o.message;
-    if (typeof o.detail === "string") return o.detail;
-    if (typeof o.error === "string") return o.error;
-    if (o.error && typeof o.error === "object") {
-      const e = o.error as Record<string, unknown>;
-      if (typeof e.message === "string") return e.message;
-    }
-  }
-  return fallback || "Request failed";
-}
-
-function extractErrorCode(json: unknown): string | number | undefined {
-  if (json && typeof json === "object") {
-    const o = json as Record<string, unknown>;
-    if (typeof o.code === "string" || typeof o.code === "number") return o.code;
-  }
-  return undefined;
 }
 
 export function resolveSymbolsHelpData(): {
@@ -97,17 +77,7 @@ export async function executeResolveSymbols(
     env
   );
   if (res.status >= 400) {
-    throw new ResolveSymbolsError({
-      type: "http",
-      status: res.status,
-      message: extractErrorMessage(res.json, res.bodyText),
-      code: extractErrorCode(res.json),
-      hint:
-        res.status === 401 || res.status === 403
-          ? "Run alphafox auth login. Tokens live in the OS keychain."
-          : undefined,
-      details: res.json,
-    });
+    throw apiError(res);
   }
 
   const payload = extractMarketCatalog(res.json);
@@ -140,31 +110,10 @@ export async function cmdResolveSymbols(
   env: NodeJS.ProcessEnv = process.env,
   deps: ResolveSymbolsRunDeps = {}
 ): Promise<number> {
-  let parsed: ResolveSymbolsRunArgs;
-  try {
-    parsed = parseResolveSymbolsArgs(args);
-  } catch (err) {
-    if (isResolveSymbolsError(err)) {
-      writeError(
-        {
-          type: err.type,
-          subtype: err.subtype,
-          message: err.message,
-          hint: err.hint,
-          status: err.status,
-          details: err.details,
-        },
-        { exitCode: err.status === 401 || err.status === 403 ? 77 : undefined }
-      );
-    }
-    throw err;
-  }
+  const parsed = parseResolveSymbolsArgs(args);
 
   if (parsed.help) {
-    writeSuccess(resolveSymbolsHelpData(), {
-      format: flags.format,
-      jq: flags.jq,
-    });
+    writeHelp(resolveSymbolsHelpData(), flags);
     return 0;
   }
 
@@ -186,29 +135,11 @@ export async function cmdResolveSymbols(
     return 0;
   }
 
-  try {
-    const result = await executeResolveSymbols(parsed, flags, env, deps);
-    writeSuccess(result, {
-      format: flags.format,
-      jq: flags.jq,
-      meta: { operationId: "market.symbols.list" },
-    });
-    return 0;
-  } catch (err) {
-    if (isResolveSymbolsError(err)) {
-      writeError(
-        {
-          type: err.type,
-          subtype: err.subtype,
-          message: err.message,
-          hint: err.hint,
-          status: err.status,
-          code: err.code,
-          details: err.details,
-        },
-        { exitCode: err.status === 401 || err.status === 403 ? 77 : undefined }
-      );
-    }
-    throw err;
-  }
+  const result = await executeResolveSymbols(parsed, flags, env, deps);
+  writeSuccess(result, {
+    format: flags.format,
+    jq: flags.jq,
+    meta: { operationId: "market.symbols.list" },
+  });
+  return 0;
 }

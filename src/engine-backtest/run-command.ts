@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import type { ProfileConfig } from "../config/profiles";
 import { resolveProfile, type ProfileName } from "../config/profiles";
-import { writeError, writeSuccess } from "../envelope";
-import type { ApiRequestOptions, ApiResponse } from "../http/client";
+import { writeHelp } from "../commands/help";
+import { writeSuccess } from "../envelope";
 import { apiRequest as defaultApiRequest } from "../http/client";
 import { loadTokens } from "../keychain/store";
+import { BacktestAccount, missingExperiment, type ApiRequest } from "./api";
 import {
   requireTapeCoverageIssues,
   summarizeTapeCoverageNotice,
@@ -34,10 +34,11 @@ import {
   requireCompletedPreparedRun,
 } from "./prepared-tape";
 import { createProgressEmitter } from "./progress";
+import { runReport, sweepReport } from "./report";
 import { resolveStrategyDefinition } from "./strategy-definition";
 import { mergeReplayTimeframeWithPlan } from "./replay-timeframe";
 import type { ResolvePackageHooks } from "./resolve-packages";
-import { openBacktest, tapeLoadOptions } from "./runtime";
+import { openBacktest, resolveExchange, tapeLoadOptions } from "./runtime";
 import type {
   BacktestRunnerModule,
   BacktestWasmModule,
@@ -68,61 +69,13 @@ export interface EngineBacktestRunDeps {
   readonly resolveTapeExchange?: BacktestRunnerModule["resolveTapeExchange"];
   readonly defaultExecutionModel?: BacktestRunnerModule["DEFAULT_EXECUTION_MODEL"];
   readonly createNodeBacktestClient?: BacktestWasmModule["createNodeBacktestClient"];
-  readonly apiRequest?: (
-    options: ApiRequestOptions,
-    env?: NodeJS.ProcessEnv
-  ) => Promise<ApiResponse>;
+  readonly apiRequest?: ApiRequest;
   readonly loadTokens?: typeof loadTokens;
   readonly readFile?: (path: string) => string;
   readonly cwd?: string;
   readonly randomUUID?: () => string;
   readonly writeLine?: (value: unknown) => void;
   readonly resolveHooks?: ResolvePackageHooks;
-}
-
-const CREATE_EXPERIMENT_PATH = "/api/v1/engine-backtest/experiments";
-const SUBSCRIPTION_PATH = "/api/v1/subscriptions/me";
-const SUBSCRIPTION_TIERS = new Set<SubscriptionTier>([
-  "free",
-  "pro",
-  "pro_max",
-]);
-
-function runsPath(experimentId: string): string {
-  return `/api/v1/engine-backtest/experiments/${encodeURIComponent(experimentId)}/runs`;
-}
-
-function extractErrorMessage(json: unknown, fallback: string): string {
-  if (json && typeof json === "object") {
-    const o = json as Record<string, unknown>;
-    if (typeof o.message === "string") return o.message;
-    if (typeof o.detail === "string") return o.detail;
-    if (typeof o.error === "string") return o.error;
-    if (o.error && typeof o.error === "object") {
-      const e = o.error as Record<string, unknown>;
-      if (typeof e.message === "string") return e.message;
-    }
-  }
-  return fallback || "Request failed";
-}
-
-function extractErrorCode(json: unknown): string | number | undefined {
-  if (json && typeof json === "object") {
-    const o = json as Record<string, unknown>;
-    if (typeof o.code === "string" || typeof o.code === "number") return o.code;
-  }
-  return undefined;
-}
-
-function extractEntityId(json: unknown): string | undefined {
-  if (!json || typeof json !== "object") return undefined;
-  const o = json as Record<string, unknown>;
-  if (typeof o.id === "string" && o.id.trim()) return o.id.trim();
-  if (o.data && typeof o.data === "object") {
-    const d = o.data as Record<string, unknown>;
-    if (typeof d.id === "string" && d.id.trim()) return d.id.trim();
-  }
-  return undefined;
 }
 
 function isSupportedPlan(
@@ -135,111 +88,6 @@ function isSupportedPlan(
     "support" in plan &&
     (plan as { support?: { status?: string } }).support?.status === "supported"
   );
-}
-
-function definitionDisplay(
-  args: EngineBacktestRunArgs
-): { readonly zh: string; readonly en: string } {
-  const fallback = args.definitionId ?? "strategy";
-  return {
-    zh: args.definitionLabelZh?.trim() || fallback,
-    en: args.definitionLabelEn?.trim() || fallback,
-  };
-}
-
-function requireAuth(
-  profile: ProfileConfig,
-  env: NodeJS.ProcessEnv,
-  loadTokensFn: typeof loadTokens
-): void {
-  const tokens = loadTokensFn(profile.name, env);
-  if (tokens?.accessToken?.trim()) return;
-  throw new EngineBacktestError({
-    type: "http",
-    status: 401,
-    message: "Not authenticated. Run alphafox auth login.",
-    hint: "Tokens live in the OS keychain. Do not pass --token.",
-    subtype: "unauthenticated",
-  });
-}
-
-async function postJson(
-  api: NonNullable<EngineBacktestRunDeps["apiRequest"]>,
-  profile: ProfileConfig,
-  env: NodeJS.ProcessEnv,
-  path: string,
-  body: unknown,
-  mintId: () => string
-): Promise<ApiResponse> {
-  const res = await api(
-    {
-      method: "POST",
-      path,
-      body,
-      profile,
-      idempotencyKey: mintId(),
-    },
-    env
-  );
-  if (res.status >= 400) {
-    throw new EngineBacktestError({
-      type: "http",
-      status: res.status,
-      message: extractErrorMessage(res.json, res.bodyText),
-      code: extractErrorCode(res.json),
-      details: res.json,
-    });
-  }
-  return res;
-}
-
-function extractSubscriptionTier(json: unknown): SubscriptionTier | undefined {
-  if (!json || typeof json !== "object") return undefined;
-  const root = json as Record<string, unknown>;
-  const nested =
-    root.data && typeof root.data === "object"
-      ? (root.data as Record<string, unknown>)
-      : undefined;
-  const value = root.subscriptionTier ?? nested?.subscriptionTier;
-  return typeof value === "string" &&
-    SUBSCRIPTION_TIERS.has(value as SubscriptionTier)
-    ? (value as SubscriptionTier)
-    : undefined;
-}
-
-async function loadAccountSubscriptionTier(
-  api: NonNullable<EngineBacktestRunDeps["apiRequest"]>,
-  profile: ProfileConfig,
-  env: NodeJS.ProcessEnv
-): Promise<SubscriptionTier> {
-  const res = await api(
-    {
-      method: "GET",
-      path: SUBSCRIPTION_PATH,
-      profile,
-    },
-    env
-  );
-  if (res.status >= 400) {
-    throw new EngineBacktestError({
-      type: "http",
-      status: res.status,
-      message: extractErrorMessage(res.json, res.bodyText),
-      code: extractErrorCode(res.json),
-      details: res.json,
-    });
-  }
-  const tier = extractSubscriptionTier(res.json);
-  if (!tier) {
-    throw new EngineBacktestError({
-      type: "runtime",
-      subtype: "subscription_tier_unresolved",
-      message:
-        "subscriptions.me response did not include a valid subscriptionTier",
-      details: res.json,
-    });
-  }
-  return tier;
 }
 
 export async function executeEngineBacktestRun(
@@ -277,11 +125,8 @@ export async function executeEngineBacktestRun(
   const emitProgress = createProgressEmitter(flags.format, writeLine);
   const persist = args.persist && !flags.dryRun;
   const createExperiment = args.createExperiment && !flags.dryRun;
-  const needsApi = persist || createExperiment;
-
-  if (needsApi) {
-    requireAuth(profile, env, tokensFn);
-  }
+  const account = new BacktestAccount(api, profile, env, mintId);
+  if (persist || createExperiment) account.requireSignIn(tokensFn);
 
   const sourceConfig = loadEngineBacktestConfig(args.configRaw, {
     cwd: deps.cwd,
@@ -289,14 +134,7 @@ export async function executeEngineBacktestRun(
   });
 
   let experimentId = args.experimentId;
-  if (!experimentId && !createExperiment) {
-    throw new EngineBacktestError({
-      type: "usage",
-      subtype: "missing_experiment",
-      message: "Provide --experiment <uuid> or --create-experiment --name <name>",
-      status: 400,
-    });
-  }
+  if (persist && !experimentId && !createExperiment) throw missingExperiment();
 
   const { runtime, runner } = await openBacktest({
     env: { ...env, ALPHAFOX_PROFILE: profile.name },
@@ -340,34 +178,11 @@ export async function executeEngineBacktestRun(
       });
     }
 
-    let subscriptionTier: SubscriptionTier = args.tier ?? "pro";
-    if (persist) {
-      const accountTier = await loadAccountSubscriptionTier(api, profile, env);
-      if (args.tier !== undefined && args.tier !== accountTier) {
-        throw new EngineBacktestError({
-          type: "usage",
-          subtype: "subscription_tier_mismatch",
-          message: `--tier ${args.tier} does not match account subscription tier ${accountTier}`,
-          hint:
-            "Remove --tier for persisted runs, or use --no-persist to simulate another tier.",
-          status: 400,
-          details: { requestedTier: args.tier, accountTier },
-        });
-      }
-      subscriptionTier = accountTier;
-    }
+    const subscriptionTier: SubscriptionTier = persist
+      ? await account.tier(args.tier)
+      : (args.tier ?? "pro");
 
-    let exchange;
-    try {
-      exchange = runner.resolveTapeExchange(args.exchange);
-    } catch (err) {
-      throw new EngineBacktestError({
-        type: "usage",
-        subtype: "invalid_exchange",
-        message: err instanceof Error ? err.message : String(err),
-        status: 400,
-      });
-    }
+    const exchange = resolveExchange(runner, args.exchange);
 
     const replayPlan = mergeReplayTimeframeWithPlan({
       replayTimeframe: args.replayTimeframe,
@@ -469,41 +284,10 @@ export async function executeEngineBacktestRun(
       (typeof client.version === "function" ? (await client.version()).trim() : "") ||
       "node-wasm";
 
-    if (createExperiment) {
-      const body = {
-        name: args.name,
-        strategyDefinitionId: args.definitionId,
-        strategyDefinitionDisplay: definitionDisplay(args),
-      };
-      const res = await postJson(
-        api,
-        profile,
-        env,
-        CREATE_EXPERIMENT_PATH,
-        body,
-        mintId
-      );
-      experimentId = extractEntityId(res.json);
-      if (!experimentId) {
-        throw new EngineBacktestError({
-          type: "runtime",
-          subtype: "create_experiment_no_id",
-          message: "experiments.create response did not include an id",
-          details: res.json,
-        });
-      }
-    }
-    if (!experimentId) {
-      throw new EngineBacktestError({
-        type: "usage",
-        subtype: "missing_experiment",
-        message: "Provide --experiment <uuid> or --create-experiment --name <name>",
-        status: 400,
-      });
-    }
+    if (createExperiment) experimentId = await account.createExperiment(args);
 
     let persistedRunId: string | undefined;
-    if (persist) {
+    if (persist && experimentId) {
       const body = buildCreateRunRequest({
         clientRunId: mintId(),
         scenario,
@@ -518,16 +302,7 @@ export async function executeEngineBacktestRun(
         openPositions: result.openPositions,
         accountAdjustments: result.accountAdjustments,
       });
-      const res = await postJson(api, profile, env, runsPath(experimentId), body, mintId);
-      persistedRunId = extractEntityId(res.json);
-      if (!persistedRunId) {
-        throw new EngineBacktestError({
-          type: "runtime",
-          subtype: "create_run_no_id",
-          message: "runs.create response did not include an id",
-          details: res.json,
-        });
-      }
+      persistedRunId = await account.saveRun(experimentId, body);
     }
 
     return {
@@ -537,15 +312,24 @@ export async function executeEngineBacktestRun(
       engineVersion,
       runtime: runtime.kind,
       runtimeNote: runtime.note,
+      definitionId: args.definitionId,
+      exchange: exchange.id,
+      symbols: plan.symbols,
+      rangeStart: args.range.rangeStart,
+      rangeEnd: args.range.rangeEnd,
+      replayTimeframe: args.replayTimeframe,
       experimentId,
       runId: persistedRunId,
-      experimentUrl: experimentPageUrl(profile.name as ProfileName, experimentId),
+      experimentUrl: experimentId
+        ? experimentPageUrl(profile.name as ProfileName, experimentId)
+        : undefined,
       persisted: Boolean(persistedRunId),
       coverageWarnings: tapeResult.coverageWarnings,
       coverageIssues: tapeResult.coverageIssues,
       coverageNotice: summarizeTapeCoverageNotice(tapeResult.coverageIssues),
     };
   } finally {
+    emitProgress.end();
     runtime.close();
   }
 }
@@ -563,17 +347,19 @@ function isFundingIncomplete(
   );
 }
 
-export function engineBacktestHelpData(): {
+export function engineBacktestHelpData(command?: "run" | "sweep"): {
   readonly name: string;
   readonly usage: string[];
   readonly notes: string[];
 } {
   return {
-    name: "engine-backtest",
+    name: command ? `engine-backtest ${command}` : "engine-backtest",
     usage: [
-      ...ENGINE_BACKTEST_RUN_USAGE,
-      ...ENGINE_BACKTEST_SWEEP_USAGE,
-      "Catalog CRUD (underscore domain): alphafox engine_backtest experiments list|create|...",
+      ...(command === "sweep" ? [] : ENGINE_BACKTEST_RUN_USAGE),
+      ...(command === "run" ? [] : ENGINE_BACKTEST_SWEEP_USAGE),
+      ...(command
+        ? []
+        : ["Catalog CRUD (underscore domain): alphafox engine_backtest experiments list|create|..."]),
     ],
     notes: [
       "Local run/sweep is hyphenated engine-backtest so it does not steal typed catalog engine_backtest.*",
@@ -582,6 +368,8 @@ export function engineBacktestHelpData(): {
       "sweeps.create is write (not high-risk-write); sweeps.byId.delete is high-risk-write and needs --yes",
       "runs.create is write (not high-risk-write); --yes is not required",
       "Do not pass --token; use alphafox auth login",
+      "--range takes two dates or a length that ends yesterday (UTC): 30d, 8w, 6mo, 1y. --initial-equity defaults to 10000.",
+      "--no-persist needs no account and no --experiment.",
       "--replay-timeframe defaults to 1m (min 1m). Indicator series still download their native plan timeframes.",
       "Raw Engine logs, including per-trade output, are hidden by default. Use --verbose to forward them.",
       "--data-quality defaults to basic: hard tape failures still stop, soft gaps finish the run and appear as coverageNotice (prefix_gap less severe, internal_gap more severe). Use --data-quality strict to fail on any gap.",
@@ -602,129 +390,35 @@ export async function cmdEngineBacktest(
     sub === "--help" ||
     sub === "-h"
   ) {
-    writeSuccess(engineBacktestHelpData(), {
-      format: flags.format,
-      jq: flags.jq,
-    });
+    writeHelp(engineBacktestHelpData(), flags);
     return 0;
   }
-  if (sub !== "run" && sub !== "sweep") {
-    writeError({
-      type: "usage",
-      subtype: "unknown_subcommand",
-      message: `Unknown engine-backtest subcommand "${sub}"`,
-      hint: "Local backtest: alphafox engine-backtest run|sweep. Catalog CRUD: alphafox engine_backtest experiments list",
-    });
-  }
-
-  if (sub === "sweep") {
-    return await invokeSweep(rest, flags, env, deps);
-  }
-
-  let parsed: EngineBacktestRunArgs;
-  try {
-    parsed = parseEngineBacktestRunArgs(rest);
-  } catch (err) {
-    if (isEngineBacktestError(err)) {
-      writeError(
-        {
-          type: err.type,
-          subtype: err.subtype,
-          message: err.message,
-          hint: err.hint,
-          status: err.status,
-          details: err.details,
-        },
-        { exitCode: err.status === 401 || err.status === 403 ? 77 : undefined }
-      );
+  const output = { format: flags.format, jq: flags.jq };
+  if (sub === "run") {
+    const parsed = parseEngineBacktestRunArgs(rest);
+    if (parsed.help) {
+      writeHelp(engineBacktestHelpData("run"), flags);
+      return 0;
     }
-    throw err;
-  }
-
-  if (parsed.help) {
-    writeSuccess(engineBacktestHelpData(), {
-      format: flags.format,
-      jq: flags.jq,
-    });
-    return 0;
-  }
-
-  try {
     const result = await executeEngineBacktestRun(parsed, flags, env, deps);
-    writeSuccess(result, { format: flags.format, jq: flags.jq });
-    return 0;
-  } catch (err) {
-    if (isEngineBacktestError(err)) {
-      writeError(
-        {
-          type: err.type,
-          subtype: err.subtype,
-          message: err.message,
-          hint: err.hint,
-          status: err.status,
-          code: err.code,
-          details: err.details,
-        },
-        { exitCode: err.status === 401 || err.status === 403 ? 77 : undefined }
-      );
-    }
-    throw err;
-  }
-}
-
-async function invokeSweep(
-  rest: string[],
-  flags: EngineBacktestCliFlags,
-  env: NodeJS.ProcessEnv,
-  deps: EngineBacktestRunDeps
-): Promise<number> {
-  let parsed;
-  try {
-    parsed = parseEngineBacktestSweepArgs(rest);
-  } catch (err) {
-    if (isEngineBacktestError(err)) {
-      writeError(
-        {
-          type: err.type,
-          subtype: err.subtype,
-          message: err.message,
-          hint: err.hint,
-          status: err.status,
-          details: err.details,
-        },
-        { exitCode: err.status === 401 || err.status === 403 ? 77 : undefined }
-      );
-    }
-    throw err;
-  }
-
-  if (parsed.help) {
-    writeSuccess(engineBacktestHelpData(), {
-      format: flags.format,
-      jq: flags.jq,
-    });
+    writeSuccess(result, { ...output, text: () => runReport(result) });
     return 0;
   }
-
-  try {
+  if (sub === "sweep") {
+    const parsed = parseEngineBacktestSweepArgs(rest);
+    if (parsed.help) {
+      writeHelp(engineBacktestHelpData("sweep"), flags);
+      return 0;
+    }
     const result = await executeEngineBacktestSweep(parsed, flags, env, deps);
-    writeSuccess(result, { format: flags.format, jq: flags.jq });
+    writeSuccess(result, { ...output, text: () => sweepReport(result) });
     return 0;
-  } catch (err) {
-    if (isEngineBacktestError(err)) {
-      writeError(
-        {
-          type: err.type,
-          subtype: err.subtype,
-          message: err.message,
-          hint: err.hint,
-          status: err.status,
-          code: err.code,
-          details: err.details,
-        },
-        { exitCode: err.status === 401 || err.status === 403 ? 77 : undefined }
-      );
-    }
-    throw err;
   }
+  throw new EngineBacktestError({
+    type: "usage",
+    subtype: "unknown_subcommand",
+    message: `Unknown engine-backtest subcommand "${sub}"`,
+    hint: "Local backtest: alphafox engine-backtest run|sweep. Catalog CRUD: alphafox engine_backtest experiments list",
+    status: 400,
+  });
 }

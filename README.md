@@ -95,7 +95,24 @@ alphafox auth login --device-code <code>
 alphafox whoami
 alphafox schema me.whoami
 alphafox api GET /api/v1/me
+alphafox engine-backtest run --definition grid --config @grid.json --exchange binance --range 30d --no-persist
 ```
+
+`alphafox help` lists the commands, and `--help` after a command explains it.
+
+## Output
+
+In a terminal the CLI prints tables, a progress line and readable errors, in
+Chinese or English after the language of the terminal (`ALPHAFOX_LANG=zh|en`
+overrides it). A command with risk asks before it runs.
+
+In a pipe, with `--no-input` or with `--format json` it prints one line of JSON
+on stdout, errors as JSON on stderr, and never asks. Scripts and agents should
+pass `--format json --no-input`.
+
+Reads are repeated up to two times when the connection or the gateway fails for
+a moment. Writes are never repeated: when the answer got lost, the error
+(`type: "network"`, exit `69`) says that the request may have been carried out.
 
 ## Security
 

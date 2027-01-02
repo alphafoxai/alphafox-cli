@@ -67,7 +67,7 @@ alphafox … --format json --no-input
 
 Optional: `--jq '<filter>'` requires the `jq` binary; missing jq fails closed (does not print the unfiltered envelope).
 
-Parse the JSON envelope: `ok === true` for success. Errors land on **stderr** with `ok: false` and may include HTTP `status` + `requestId`. Stream watch uses JSONL. Do not parse human tables.
+Parse the JSON envelope: `ok === true` for success. Errors land on **stderr** with `ok: false` and may include HTTP `status` + `requestId`. Stream watch uses JSONL. Do not parse human tables: without `--format json` a terminal gets text, and a command with risk waits for an answer unless `--no-input` is set.
 
 ## Auth
 
@@ -117,7 +117,7 @@ Uncataloged writes cannot carry a non-empty body. Find the `operationId` first.
 - Operations that start a strategy are always `high-risk-write` here, and report `startsTrading` and `notice` in the dry run, in the confirmation error (`error.details`) and in `meta` after success. Relay the notice to the operator before and after.
 - A flag that a command does not know stops it with exit code `64` (`unknown_flag`); nothing is sent. Fix the spelling instead of removing the flag. Reads pass unknown flags on as query parameters unless they look like a typing error.
 - Prefer `--dry-run` first for trader create/start/stop and withdrawals.
-- Never auto-retry unknown write outcomes.
+- Never auto-retry unknown write outcomes. `type: "network"` (exit `69`) on a write means that the request may have been carried out: read the current state first, then decide with the operator. The CLI repeats failed reads itself.
 - CLI `--yes` is a client-side confirmation. The server enforces role, ownership, plan, and wallet-security checks, not per-operation scopes.
 - Catalog `scopes` are informational (Web ADR 0002). The default login (`openid profile offline_access`) covers every user operation; requesting any other scope fails with `invalid_scope`.
 

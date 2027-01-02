@@ -8,6 +8,7 @@ import { gunzipSync } from "node:zlib";
 import type { ProfileConfig } from "../src/config/profiles";
 import type { ApiRequestOptions, ApiResponse } from "../src/http/client";
 import { csvLine, parseCsv, parseFillCsv } from "../src/hl-wallet/csv";
+import { CliError } from "../src/errors";
 import { HlWalletExportError } from "../src/hl-wallet/errors";
 import { HlWalletExporter } from "../src/hl-wallet/export";
 import { parseHlWalletExportArgs } from "../src/hl-wallet/parse-args";
@@ -240,7 +241,7 @@ describe("hl_wallet export", () => {
           { from: "2026-10-16", to: "2026-10-16", out },
           "2026-10-17"
         ),
-        (err: unknown) => err instanceof HlWalletExportError && err.status === 401
+        (err: unknown) => err instanceof CliError && err.status === 401
       );
     } finally {
       rmSync(out, { recursive: true, force: true });

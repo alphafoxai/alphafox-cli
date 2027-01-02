@@ -1,8 +1,10 @@
 import { resolveProfile } from "../config/profiles";
-import { writeError, writeSuccess } from "../envelope";
+import { writeHelp } from "../commands/help";
+import { writeSuccess } from "../envelope";
 import type { ApiRequestOptions, ApiResponse } from "../http/client";
 import { apiRequest as defaultApiRequest } from "../http/client";
-import { isHlWalletExportError } from "./errors";
+import { plainText } from "../output/text";
+import { HlWalletExportError } from "./errors";
 import {
   FILLS_PATH,
   HlWalletExporter,
@@ -50,29 +52,6 @@ export function hlWalletExportHelpData() {
   };
 }
 
-function writeExportError(err: {
-  type: string;
-  subtype?: string;
-  message: string;
-  hint?: string;
-  status?: number;
-  code?: string | number;
-  details?: unknown;
-}): never {
-  writeError(
-    {
-      type: err.type,
-      subtype: err.subtype,
-      message: err.message,
-      hint: err.hint,
-      status: err.status,
-      code: err.code,
-      details: err.details,
-    },
-    { exitCode: err.status === 401 || err.status === 403 ? 77 : undefined }
-  );
-}
-
 export async function executeHlWalletExport(
   args: HlWalletExportArgs,
   flags: HlWalletExportCliFlags,
@@ -104,15 +83,9 @@ export async function cmdHlWalletExport(
   deps: HlWalletExportRunDeps = {}
 ): Promise<number> {
   const today = (deps.now ?? (() => new Date()))().toISOString().slice(0, 10);
-  let parsed: HlWalletExportArgs;
-  try {
-    parsed = parseHlWalletExportArgs(args, { today, readFile: deps.readFile });
-  } catch (err) {
-    if (isHlWalletExportError(err)) writeExportError(err);
-    throw err;
-  }
+  const parsed = parseHlWalletExportArgs(args, { today, readFile: deps.readFile });
   if (parsed.help) {
-    writeSuccess(hlWalletExportHelpData(), { format: flags.format, jq: flags.jq });
+    writeHelp(hlWalletExportHelpData(), flags);
     return 0;
   }
   if (flags.dryRun) {
@@ -135,32 +108,30 @@ export async function cmdHlWalletExport(
   const progress =
     deps.progress ??
     ((event: Record<string, unknown>) =>
-      process.stderr.write(`${JSON.stringify(event)}\n`));
-  try {
-    const result = await executeHlWalletExport(
-      parsed,
-      flags,
-      env,
-      { ...deps, progress },
-      today
-    );
-    const mismatched = result.wallets.filter((w) => w.mismatches.length > 0);
-    if (mismatched.length > 0) {
-      writeExportError({
-        type: "runtime",
-        subtype: "incomplete_export",
-        message: `Exported row counts differ from the archive summary for ${mismatched.length} wallet(s); rerun the export for those days.`,
-        details: result,
-      });
-    }
-    writeSuccess(result, {
-      format: flags.format,
-      jq: flags.jq,
-      meta: { operationId: "hl_wallet.fills.get" },
+      process.stderr.write(
+        flags.format === "text"
+          ? `${plainText(Object.values(event).join("  "))}\n`
+          : `${JSON.stringify(event)}\n`
+      ));
+  const result = await executeHlWalletExport(
+    parsed,
+    flags,
+    env,
+    { ...deps, progress },
+    today
+  );
+  const mismatched = result.wallets.filter((w) => w.mismatches.length > 0);
+  if (mismatched.length > 0) {
+    throw new HlWalletExportError({
+      subtype: "incomplete_export",
+      message: `Exported row counts differ from the archive summary for ${mismatched.length} wallet(s); rerun the export for those days.`,
+      details: result,
     });
-    return 0;
-  } catch (err) {
-    if (isHlWalletExportError(err)) writeExportError(err);
-    throw err;
   }
+  writeSuccess(result, {
+    format: flags.format,
+    jq: flags.jq,
+    meta: { operationId: "hl_wallet.fills.get" },
+  });
+  return 0;
 }

@@ -8,6 +8,7 @@ import {
 import { crossOriginTokenError, tokensMayGoTo } from "../auth/token-site";
 import { loadTokens } from "../keychain/store";
 import { fetchFollowingSameSiteRedirects } from "./same-site";
+import { sendRequest } from "./send";
 import {
   isFacadeAllowlistedPath,
   isInternalDisallowedPath,
@@ -23,6 +24,8 @@ export interface ApiRequestOptions {
   readonly requestId?: string;
   readonly skipAuth?: boolean;
   readonly idempotencyKey?: string;
+  /** The caller repeats failed reads itself. */
+  readonly ownRetries?: boolean;
   /** Internal: already attempted one silent refresh+retry for this call. */
   readonly _refreshRetried?: boolean;
 }
@@ -128,8 +131,21 @@ export async function apiRequest(
     init.body = JSON.stringify(options.body);
   }
 
-  const response = await fetchFollowingSameSiteRedirects(fetchImpl, url, init);
-  const bodyText = await response.text();
+  const read = init.method === "GET" || init.method === "HEAD";
+  const { bodyText, ...response } = await sendRequest(
+    async (signal) => {
+      const answer = await fetchFollowingSameSiteRedirects(fetchImpl, url, {
+        ...init,
+        signal,
+      });
+      return {
+        status: answer.status,
+        headers: answer.headers,
+        bodyText: await answer.text(),
+      };
+    },
+    { url, read, repeat: read && !options.ownRetries }
+  );
   let json: unknown = null;
   try {
     json = bodyText ? JSON.parse(bodyText) : null;

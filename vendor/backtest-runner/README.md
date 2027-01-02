@@ -1,10 +1,6 @@
-# Vendored Engine tape runner
-
-This directory is copied from `alphafox-engine/npm/backtest-runner` so the public CLI does not need GitHub Packages. Keep it aligned when the Engine runner changes.
-
 # @alphafoxai/backtest-runner
 
-Node 侧的 Engine Backtest **tape loader + scenario 组装**库。从交易所拉 closed OHLCV / funding，编成 wasm 运行时需要的 tape JSON 与列式 `ArrayBuffer`，并套上与 web 回测相同的默认 `executionModel`。
+Node 侧的 Engine Backtest **tape loader + scenario 组装**库。从交易所拉 closed OHLCV / funding，编成回测运行时需要的 tape JSON 与列式 `ArrayBuffer`，并套上与 web 回测相同的默认 `executionModel`。
 
 本包**不执行 wasm**，也不依赖 `@alphafoxai/backtest-wasm`（避免把约 40MB 的 wasm 拖进 CLI 的懒加载路径）。CLI 应同时依赖本包与 wasm 包：runner 负责行情，wasm 包负责 `planBacktest` / `runBacktest`。
 
@@ -78,9 +74,16 @@ const scenario = assembleScenario({
 
 尊重 `HTTPS_PROXY` / `https_proxy` / `HTTP_PROXY` / `http_proxy`，并写入 ccxt 构造参数 `httpsProxy` / `httpProxy`。也可显式传入 `options.httpsProxy` / `options.httpProxy` / `options.agent`。未配置时不会假装“已走代理”。
 
+## 币安历史文件
+
+币安把每个合约已收盘的 K 线按月、按天打包放在 `data.binance.vision`，不计入接口限频。`loadTape` 对币安先下载这些文件，接口只补文件还没有的部分（最近一两天、刚上市的合约）；两个来源的 K 线逐字节相同。BTC 和 SOL 一个月的 1m K 线（43,700 根）实测从 24.7 秒降到 3.4 秒。
+
+- 文件打不开、内容不完整或 8 秒内没有回应时，改走接口，不影响结果。两个文件损坏后本次不再尝试。
+- 注入了 `ohlcvFetcher` / `createExchange`，或配置了代理时，默认不下载历史文件：Node 的 `fetch` 不读 `options.httpsProxy`。调用方的 `fetch` 能走代理时，可传 `options.archiveFetcher`（参数与 `fetch` 相同）启用；传 `null` 关闭。
+
 ## 分页 limit
 
-与 web `tape-loader.series.ts` 对齐：Binance 1500、OKX 100、Bybit / Bitget 1000、Hyperliquid 5000。Bitget 另受约 89 天请求跨度限制；Hyperliquid 分页带 `until` 窗口。
+与 web `tape-loader.series.ts` 对齐：Binance 1000（同样的权重下每分钟能取更多 K 线）、OKX 100、Bybit / Bitget 1000、Hyperliquid 5000。Bitget 另受约 89 天请求跨度限制；Hyperliquid 分页带 `until` 窗口。
 
 长区间会拆成最多 8 个可独立下载的时间窗口；不同 `symbol × timeframe` 与同一序列的时间窗口共用一个全局 8 请求池，避免嵌套并发放大。相邻窗口保留一根重叠 K 线，合并时按时间去重；同时间戳内容不一致会抛出 `invalid_ohlcv`，不会静默选取其中一份。
 

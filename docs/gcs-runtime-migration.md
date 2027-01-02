@@ -6,6 +6,14 @@ New CLI releases discover the protocol-1 runtime through the environment's Engin
 
 Historical packages keep their original Blob endpoint and frozen compatible files. The support end date is not yet defined; do not delete them based on a short period of low traffic. Upgrade with `npm install -g @alphafox/cli` after the new release has been published. A PR is not an npm release.
 
+## Native program (2027-01-01)
+
+The manifest of a release also lists a native program per platform (`native.programs["<process.platform>-<process.arch>"]` with `url`, `downloadBytes`, `sha256`, `bytes`). The CLI prefers it over the WASM files of the same release, because it returns the same bytes several times faster.
+
+- [`runtime.ts`](../src/engine-backtest/runtime.ts) chooses: `ALPHAFOX_BACKTEST_PROGRAM` (its failure is an error), then WASM when `ALPHAFOX_BACKTEST_RUNTIME=wasm` or a local WASM source is set, then the program of the release, then the WASM files of the release. The last step is reported in `runtimeNote`.
+- [`native-program.ts`](../src/engine-backtest/native-program.ts) downloads the packed program once into `native/<sha256>/` of the runtime cache and compares the full SHA-256 before every start. A file that differs never runs.
+- [`native-client.ts`](../src/engine-backtest/native-client.ts) talks to it over standard input and output and starts it without environment variables. One program serves all parallel runs of a sweep on one copy of the candles.
+
 ## Current source reading (2026-10-13)
 
 This section is a reading of `alphafox-cli` at `ef5086d7a`.

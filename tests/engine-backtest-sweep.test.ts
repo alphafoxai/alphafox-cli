@@ -35,7 +35,7 @@ import {
   executeEngineBacktestSweep,
   MAX_ENGINE_BACKTEST_BATCH_VARIANTS,
   splitBatchChunk,
-  SWEEP_WASM_BATCH_VARIANTS,
+  SWEEP_BATCH_VARIANTS,
 } from "../src/engine-backtest/sweep-command";
 import {
   planSweep,
@@ -595,7 +595,7 @@ describe("engine-backtest sweep buffers", () => {
 
   it("chunks worker shares at the Engine batch cap", () => {
     assert.equal(MAX_ENGINE_BACKTEST_BATCH_VARIANTS, 256);
-    assert.equal(SWEEP_WASM_BATCH_VARIANTS, 32);
+    assert.equal(SWEEP_BATCH_VARIANTS, 32);
     const parts = splitBatchChunk(
       Array.from({ length: 70 }, (_, index) => index),
       32

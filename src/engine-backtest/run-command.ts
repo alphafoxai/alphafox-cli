@@ -36,13 +36,9 @@ import {
 import { createProgressEmitter } from "./progress";
 import { resolveStrategyDefinition } from "./strategy-definition";
 import { mergeReplayTimeframeWithPlan } from "./replay-timeframe";
-import {
-  loadBacktestRunner,
-  loadBacktestWasm,
-  type ResolvePackageHooks,
-} from "./resolve-packages";
+import type { ResolvePackageHooks } from "./resolve-packages";
+import { openBacktest, tapeLoadOptions } from "./runtime";
 import type {
-  BacktestClientLike,
   BacktestRunnerModule,
   BacktestWasmModule,
   EngineBacktestMetrics,
@@ -302,39 +298,14 @@ export async function executeEngineBacktestRun(
     });
   }
 
-  let wasm: BacktestWasmModule;
-  let runner: BacktestRunnerModule;
-  if (
-    deps.createNodeBacktestClient &&
-    deps.loadTape &&
-    deps.assembleScenario &&
-    deps.resolveTapeExchange
-  ) {
-    wasm = { createNodeBacktestClient: deps.createNodeBacktestClient };
-    runner = {
-      loadTape: deps.loadTape,
-      assembleScenario: deps.assembleScenario,
-      resolveTapeExchange: deps.resolveTapeExchange,
-      DEFAULT_EXECUTION_MODEL:
-        deps.defaultExecutionModel ?? DEFAULT_EXECUTION_MODEL,
-    };
-  } else {
-    const [wasmLoaded, runnerLoaded] = await Promise.all([
-      loadBacktestWasm({ ...env, ALPHAFOX_PROFILE: profile.name }, deps.resolveHooks),
-      loadBacktestRunner(env, deps.resolveHooks),
-    ]);
-    wasm = wasmLoaded.module;
-    runner = runnerLoaded.module;
-  }
-
-  const client: BacktestClientLike = wasm.createNodeBacktestClient({
+  const { runtime, runner } = await openBacktest({
+    env: { ...env, ALPHAFOX_PROFILE: profile.name },
     verbose: args.verbose,
+    deps,
+    onDownload: (fraction) => emitProgress("runtime", fraction),
   });
+  const { client } = runtime;
   try {
-    if (typeof client.init === "function") {
-      await client.init();
-    }
-
     const definition = await resolveStrategyDefinition(
       client,
       args.definitionId,
@@ -407,28 +378,31 @@ export async function executeEngineBacktestRun(
 
     let tapeResult;
     try {
-      tapeResult = await runner.loadTape({
-        exchangeId: exchange.id,
-        exchange,
-        symbols: plan.symbols,
-        baseTimeframe: replayPlan.baseTimeframe,
-        timeframes: replayPlan.timeframes,
-        seriesRequirements: replayPlan.seriesRequirements,
-        needsFunding: plan.needsFunding,
-        auxiliaryDataRequirements: plan.auxiliaryDataRequirements,
-        fromMs: args.range.fromMs,
-        toMs: args.range.toMs,
-        dataQualityMode: args.dataQualityMode,
-        cacheDir: resolveTapeCacheDir(env),
-        seriesConcurrency: ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
-        onProgress: (progress: TapeLoadProgress) => {
-          emitProgress(
-            progress.stage || "tape",
-            progress.fraction,
-            progress.detail
-          );
+      tapeResult = await runner.loadTape(
+        {
+          exchangeId: exchange.id,
+          exchange,
+          symbols: plan.symbols,
+          baseTimeframe: replayPlan.baseTimeframe,
+          timeframes: replayPlan.timeframes,
+          seriesRequirements: replayPlan.seriesRequirements,
+          needsFunding: plan.needsFunding,
+          auxiliaryDataRequirements: plan.auxiliaryDataRequirements,
+          fromMs: args.range.fromMs,
+          toMs: args.range.toMs,
+          dataQualityMode: args.dataQualityMode,
+          cacheDir: resolveTapeCacheDir(env),
+          seriesConcurrency: ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
+          onProgress: (progress: TapeLoadProgress) => {
+            emitProgress(
+              progress.stage || "tape",
+              progress.fraction,
+              progress.detail
+            );
+          },
         },
-      });
+        tapeLoadOptions()
+      );
     } catch (err) {
       if (isEngineBacktestError(err)) throw err;
       const issues =
@@ -478,7 +452,7 @@ export async function executeEngineBacktestRun(
           prepared.handle,
           scenario,
           (fraction) => {
-            emitProgress("wasm", fraction);
+            emitProgress("replay", fraction);
           }
         )
       );
@@ -561,6 +535,8 @@ export async function executeEngineBacktestRun(
       warnings,
       fundingIncomplete,
       engineVersion,
+      runtime: runtime.kind,
+      runtimeNote: runtime.note,
       experimentId,
       runId: persistedRunId,
       experimentUrl: experimentPageUrl(profile.name as ProfileName, experimentId),
@@ -570,7 +546,7 @@ export async function executeEngineBacktestRun(
       coverageNotice: summarizeTapeCoverageNotice(tapeResult.coverageIssues),
     };
   } finally {
-    client.terminate();
+    runtime.close();
   }
 }
 
@@ -600,13 +576,14 @@ export function engineBacktestHelpData(): {
       "Catalog CRUD (underscore domain): alphafox engine_backtest experiments list|create|...",
     ],
     notes: [
-      "Local WASM run/sweep is hyphenated engine-backtest so it does not steal typed catalog engine_backtest.*",
+      "Local run/sweep is hyphenated engine-backtest so it does not steal typed catalog engine_backtest.*",
+      "The replay runs in a native program on this computer, or in the slower WASM runtime when there is none for it. Both return the same numbers; data.runtime says which one ran.",
       "Sweep persist POSTs engine_backtest.experiments.byId.sweeps.create once after local completion; --no-persist writes nothing",
       "sweeps.create is write (not high-risk-write); sweeps.byId.delete is high-risk-write and needs --yes",
       "runs.create is write (not high-risk-write); --yes is not required",
       "Do not pass --token; use alphafox auth login",
       "--replay-timeframe defaults to 1m (min 1m). Indicator series still download their native plan timeframes.",
-      "Raw Engine worker logs, including per-trade output, are hidden by default. Use --verbose to forward them.",
+      "Raw Engine logs, including per-trade output, are hidden by default. Use --verbose to forward them.",
       "--data-quality defaults to basic: hard tape failures still stop, soft gaps finish the run and appear as coverageNotice (prefix_gap less severe, internal_gap more severe). Use --data-quality strict to fail on any gap.",
     ],
   };
@@ -636,7 +613,7 @@ export async function cmdEngineBacktest(
       type: "usage",
       subtype: "unknown_subcommand",
       message: `Unknown engine-backtest subcommand "${sub}"`,
-      hint: "Local WASM: alphafox engine-backtest run|sweep. Catalog CRUD: alphafox engine_backtest experiments list",
+      hint: "Local backtest: alphafox engine-backtest run|sweep. Catalog CRUD: alphafox engine_backtest experiments list",
     });
   }
 

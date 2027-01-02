@@ -22,7 +22,7 @@ A **trader** is a running strategy instance (paper or live), not a person. Creat
 | 刚安装完 / 新人引导 / 热门带单员 / 经典策略介绍 | this file, **After install** |
 | Login, logout, whoami, profile, staging vs production | `alphafox-auth` |
 | Ticker / 标的 / 美股 / crypto / resolve a misspelled symbol | `alphafox-market` |
-| Engine WASM backtest, experiment, `engine-backtest run`, persist a local run | `alphafox-engine-backtest` |
+| Engine backtest, experiment, `engine-backtest run`, persist a local run | `alphafox-engine-backtest` |
 | 清理回测缓存 / 历史 K 线占磁盘 / `alphafox cache` | `alphafox-cache` |
 | Strategy types / definitions / validate config (grid, dca, copy, …) | `alphafox-strategy` |
 | Create, list, start, or stop a running strategy (trader), including copy | `alphafox-trading` |
@@ -93,7 +93,7 @@ Do not create a trader from this welcome. When they pick 跟单 / a classic stra
 
 ## Do not mix these backtest paths
 
-- Local Engine tape + wasm + optional persist → `alphafox-engine-backtest` (`alphafox engine-backtest run`, hyphen).
+- Local Engine tape + replay + optional persist → `alphafox-engine-backtest` (`alphafox engine-backtest run`, hyphen).
 - Experiment catalog CRUD → same skill, underscore catalog `engine_backtest.*`.
 - The old web Chat Backtest job path is gone from the catalog. Do not call `/api/v1/backtests` via typed commands, `schema`, or `alphafox api`.
 

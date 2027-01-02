@@ -1,6 +1,6 @@
 ---
 name: alphafox-cache
-description: Inspect and clean local Engine backtest caches (downloaded OHLCV tape and wasm runtime). Use when the user asks to 清理缓存, free disk, or after a large historical backtest.
+description: Inspect and clean local Engine backtest caches (downloaded OHLCV tape and backtest runtime). Use when the user asks to 清理缓存, free disk, or after a large historical backtest.
 version: 0.3.27
 ---
 
@@ -8,7 +8,7 @@ version: 0.3.27
 
 Always `--format json --no-input`. Never `--token`. This is local disk only.
 
-`engine-backtest run|sweep` writes closed OHLCV into the **tape** cache (`~/.alphafox/cache/engine-backtest`, or `ALPHAFOX_TAPE_CACHE_DIR`). The wasm / Node host lives under the **runtime** cache (`~/.cache/alphafox/engine-backtest/<hash>/`). Tape is the large historical download.
+`engine-backtest run|sweep` writes closed OHLCV into the **tape** cache (`~/.alphafox/cache/engine-backtest`, or `ALPHAFOX_TAPE_CACHE_DIR`). The native program and the WASM runtime live under the **runtime** cache (`~/.cache/alphafox/engine-backtest/`). Tape is the large historical download.
 
 ## Status first
 

@@ -1,4 +1,5 @@
 import { abortable } from "./abortable.mjs";
+import { createCandleArchive } from "./candle-archive.mjs";
 import {
   createDisabledTapeCache,
   createFileTapeCache,
@@ -19,6 +20,7 @@ import { loadTapeFunding } from "./funding.mjs";
 import {
   buildCcxtConstructorOptions,
   ccxtExchangeClientCacheKey,
+  resolveCcxtProxyOptions,
 } from "./proxy.mjs";
 import { loadSeriesWithCache } from "./series.mjs";
 import {
@@ -233,6 +235,10 @@ export async function loadTape(request, options = {}) {
     seriesConcurrency,
     request.signal
   );
+  const archiveFetcher = resolveArchiveFetcher(options, injected);
+  const archive = archiveFetcher
+    ? createCandleArchive({ fetchFile: archiveFetcher, nowMs: exchangeNowMs })
+    : null;
   const seriesFractions = new Array(totalSeries).fill(0);
   let lastOhlcvDetail = "";
   const reportOhlcv = (index, fraction, detail) => {
@@ -271,7 +277,8 @@ export async function loadTape(request, options = {}) {
           (fraction) => reportOhlcv(index, fraction, detail),
           cacheUntilMs,
           cache,
-          request.signal
+          request.signal,
+          archive
         );
         reportOhlcv(index, 1, detail);
         return { ok: true, job, loaded };
@@ -376,6 +383,18 @@ function usesInjectedRuntime(request) {
   return Boolean(
     request.ohlcvFetcher || request.fundingFetcher || request.marketsLoader
   );
+}
+
+/**
+ * Archive files come over plain `fetch`, which does not use the proxy that ccxt
+ * was given. With a proxy configured the archive is asked only when the caller
+ * supplies a fetcher that goes through it; otherwise REST serves the range.
+ */
+function resolveArchiveFetcher(options, injected) {
+  if (options.archiveFetcher !== undefined) return options.archiveFetcher;
+  if (injected || options.createExchange) return null;
+  if (Object.keys(resolveCcxtProxyOptions(options)).length > 0) return null;
+  return (url, signal) => fetch(url, { signal });
 }
 
 function assertInjectedRuntime(request) {

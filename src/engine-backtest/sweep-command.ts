@@ -38,10 +38,7 @@ import {
   type RuntimeStrategyDefinition,
 } from "./strategy-definition";
 import { mergeReplayTimeframeWithPlan } from "./replay-timeframe";
-import {
-  loadBacktestRunner,
-  loadBacktestWasm,
-} from "./resolve-packages";
+import { openBacktest, tapeLoadOptions } from "./runtime";
 import type {
   EngineBacktestCliFlags,
   EngineBacktestRunDeps,
@@ -60,7 +57,6 @@ import {
 import type {
   BacktestClientLike,
   BacktestRunnerModule,
-  BacktestWasmModule,
   EngineBacktestBatchRequest,
   EngineBacktestMetrics,
   EngineBacktestPlan,
@@ -68,16 +64,17 @@ import type {
   EngineBacktestSeriesRequirement,
   EngineBacktestSweepArgs,
   EngineBacktestSweepSuccess,
+  EnginePreparedTape,
   EngineSupportedBacktestPlan,
   SubscriptionTier,
   TapeLoadProgress,
   TapeLoadResult,
 } from "./types";
 
-/** WASM prepared-batch variant hard limit. Keep in sync with Engine. */
+/** Variants the Engine accepts in one batch. Keep in sync with Engine. */
 export const MAX_ENGINE_BACKTEST_BATCH_VARIANTS = 256;
 /** Sweep chunk size: below the 256 cap so JSONL can refresh mid-search. */
-export const SWEEP_WASM_BATCH_VARIANTS = 32;
+export const SWEEP_BATCH_VARIANTS = 32;
 
 const CREATE_EXPERIMENT_PATH = "/api/v1/engine-backtest/experiments";
 const SUBSCRIPTION_PATH = "/api/v1/subscriptions/me";
@@ -166,15 +163,14 @@ export async function executeEngineBacktestSweep(
     readFile: deps.readFile,
   });
 
-  const { wasm, runner } = await loadRuntime(deps, { ...env, ALPHAFOX_PROFILE: profile.name });
-  const clients: BacktestClientLike[] = [];
+  const { runtime, runner } = await openBacktest({
+    env: { ...env, ALPHAFOX_PROFILE: profile.name },
+    verbose: args.verbose,
+    deps,
+    onDownload: (fraction) => emitProgress("runtime", fraction),
+  });
+  const { client } = runtime;
   try {
-    const client = wasm.createNodeBacktestClient({ verbose: args.verbose });
-    clients.push(client);
-    if (typeof client.init === "function") {
-      await client.init();
-    }
-
     const definition = await resolveStrategyDefinition(
       client,
       args.definitionId,
@@ -280,28 +276,31 @@ export async function executeEngineBacktestSweep(
     };
     if (tapePlans.length > 0) {
       try {
-        tapeResult = await runner.loadTape({
-          exchangeId: exchange.id,
-          exchange,
-          symbols: coverage.symbols,
-          baseTimeframe: replayPlan.baseTimeframe,
-          timeframes: replayPlan.timeframes,
-          seriesRequirements: replayPlan.seriesRequirements,
-          needsFunding: coverage.needsFunding,
-          auxiliaryDataRequirements: coverage.auxiliaryDataRequirements,
-          fromMs: args.range.fromMs,
-          toMs: args.range.toMs,
-          dataQualityMode: args.dataQualityMode,
-          cacheDir: resolveTapeCacheDir(env),
-          seriesConcurrency: ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
-          onProgress: (progress: TapeLoadProgress) => {
-            emitProgress(
-              progress.stage || "tape",
-              progress.fraction,
-              progress.detail
-            );
+        tapeResult = await runner.loadTape(
+          {
+            exchangeId: exchange.id,
+            exchange,
+            symbols: coverage.symbols,
+            baseTimeframe: replayPlan.baseTimeframe,
+            timeframes: replayPlan.timeframes,
+            seriesRequirements: replayPlan.seriesRequirements,
+            needsFunding: coverage.needsFunding,
+            auxiliaryDataRequirements: coverage.auxiliaryDataRequirements,
+            fromMs: args.range.fromMs,
+            toMs: args.range.toMs,
+            dataQualityMode: args.dataQualityMode,
+            cacheDir: resolveTapeCacheDir(env),
+            seriesConcurrency: ENGINE_BACKTEST_TAPE_SERIES_CONCURRENCY,
+            onProgress: (progress: TapeLoadProgress) => {
+              emitProgress(
+                progress.stage || "tape",
+                progress.fraction,
+                progress.detail
+              );
+            },
           },
-        });
+          tapeLoadOptions()
+        );
       } catch (err) {
         if (isEngineBacktestError(err)) throw err;
         const issues =
@@ -322,13 +321,7 @@ export async function executeEngineBacktestSweep(
     }
     emitProgress("tape", 1);
 
-    while (clients.length < concurrency) {
-      const extra = wasm.createNodeBacktestClient({ verbose: args.verbose });
-      clients.push(extra);
-      if (typeof extra.init === "function") {
-        await extra.init();
-      }
-    }
+    const clients = await runtime.clients(concurrency);
 
     const executionModel = {
       ...(runner.DEFAULT_EXECUTION_MODEL ?? DEFAULT_EXECUTION_MODEL),
@@ -336,7 +329,7 @@ export async function executeEngineBacktestSweep(
     };
     const maxVariantsPerBatch = Math.min(
       MAX_ENGINE_BACKTEST_BATCH_VARIANTS,
-      Math.max(1, deps.maxVariantsPerBatch ?? SWEEP_WASM_BATCH_VARIANTS)
+      Math.max(1, deps.maxVariantsPerBatch ?? SWEEP_BATCH_VARIANTS)
     );
 
     const runPrepared = async (
@@ -568,6 +561,8 @@ export async function executeEngineBacktestSweep(
         : null,
       points: sweepPoints,
       engineVersion,
+      runtime: runtime.kind,
+      runtimeNote: runtime.note,
       experimentId,
       experimentUrl: experimentId
         ? experimentSweepPageUrl(profile.name as ProfileName, experimentId)
@@ -578,9 +573,7 @@ export async function executeEngineBacktestSweep(
       axes: coarsePlan.axes,
     };
   } finally {
-    for (const client of clients) {
-      client.terminate();
-    }
+    runtime.close();
   }
 }
 
@@ -712,37 +705,6 @@ async function loadAccountSubscriptionTier(
   return tier;
 }
 
-async function loadRuntime(
-  deps: EngineBacktestSweepDeps,
-  env: NodeJS.ProcessEnv
-): Promise<{
-  readonly wasm: BacktestWasmModule;
-  readonly runner: BacktestRunnerModule;
-}> {
-  if (
-    deps.createNodeBacktestClient &&
-    deps.loadTape &&
-    deps.assembleScenario &&
-    deps.resolveTapeExchange
-  ) {
-    return {
-      wasm: { createNodeBacktestClient: deps.createNodeBacktestClient },
-      runner: {
-        loadTape: deps.loadTape,
-        assembleScenario: deps.assembleScenario,
-        resolveTapeExchange: deps.resolveTapeExchange,
-        DEFAULT_EXECUTION_MODEL:
-          deps.defaultExecutionModel ?? DEFAULT_EXECUTION_MODEL,
-      },
-    };
-  }
-  const [wasmLoaded, runnerLoaded] = await Promise.all([
-    loadBacktestWasm(env, deps.resolveHooks),
-    loadBacktestRunner(env, deps.resolveHooks),
-  ]);
-  return { wasm: wasmLoaded.module, runner: runnerLoaded.module };
-}
-
 async function planCoordinate(input: {
   readonly client: BacktestClientLike;
   readonly definition: RuntimeStrategyDefinition;
@@ -802,87 +764,56 @@ async function planCoordinate(input: {
   }
 }
 
-async function runPreparedWorkerBatches(args: {
-  readonly client: BacktestClientLike;
-  readonly handle: string;
-  readonly chunk: Array<{
-    readonly index: number;
-    readonly item: PlannedSweepCoordinate;
-  }>;
-  readonly completed: Array<SweepPoint | undefined>;
-  readonly input: {
-    readonly runner: BacktestRunnerModule;
-    readonly tape: EngineBacktestScenario["tape"];
-    readonly definitionId: string;
-    readonly configSchemaVersion: number;
-    readonly subscriptionTier: SubscriptionTier;
-    readonly initialEquity: number;
-    readonly executionModel: EngineBacktestScenario["executionModel"];
-    readonly mintId: () => string;
-    readonly maxVariantsPerBatch: number;
-    readonly onProgress: (done: number, points: readonly SweepPoint[]) => void;
+type IndexedCoordinate = {
+  readonly index: number;
+  readonly item: PlannedSweepCoordinate;
+};
+
+async function runPreparedBatch(
+  client: BacktestClientLike,
+  handle: string,
+  variants: readonly IndexedCoordinate[],
+  input: SweepBatchInput
+): Promise<SweepPoint[]> {
+  const scenarios = variants.map(({ item }) =>
+    input.runner.assembleScenario({
+      runId: input.mintId(),
+      definitionId: input.definitionId,
+      configSchemaVersion: input.configSchemaVersion,
+      config: item.config,
+      subscriptionTier: input.subscriptionTier,
+      initialEquity: input.initialEquity,
+      tape: input.tape,
+      executionModel: input.executionModel,
+    })
+  );
+  const { tape: _tape, ...baseScenario } = scenarios[0]!;
+  const batch: EngineBacktestBatchRequest = {
+    version: 1,
+    batchId: input.mintId(),
+    baseScenario,
+    variants: scenarios.map((scenario) => ({
+      runId: scenario.runId,
+      config: scenario.trader.config,
+    })),
+    tape: input.tape,
   };
-}): Promise<void> {
-  for (const subChunk of splitBatchChunk(
-    args.chunk,
-    args.input.maxVariantsPerBatch
-  )) {
-    const scenarios = subChunk.map((item) =>
-      args.input.runner.assembleScenario({
-        runId: args.input.mintId(),
-        definitionId: args.input.definitionId,
-        configSchemaVersion: args.input.configSchemaVersion,
-        config: item.item.config,
-        subscriptionTier: args.input.subscriptionTier,
-        initialEquity: args.input.initialEquity,
-        tape: args.input.tape,
-        executionModel: args.input.executionModel,
-      })
-    );
-    const first = scenarios[0];
-    if (!first) continue;
-    const { tape: _tape, ...baseScenario } = first;
-    const batch: EngineBacktestBatchRequest = {
-      version: 1,
-      batchId: args.input.mintId(),
-      baseScenario,
-      variants: scenarios.map((scenario) => ({
-        runId: scenario.runId,
-        config: scenario.trader.config,
-      })),
-      tape: args.input.tape,
-    };
-    const result = await args.client.runPreparedBacktestBatch(
-      args.handle,
-      batch
-    );
-    throwIfPreparedTapeErrors(result.errors, result);
-    if (result.results.length !== subChunk.length) {
-      throw new EngineBacktestError({
-        type: "runtime",
-        subtype: "batch_result_count",
-        message:
-          "runPreparedBacktestBatch returned an unexpected result count",
-        details: {
-          expected: subChunk.length,
-          actual: result.results.length,
-        },
-      });
-    }
-    subChunk.forEach((entry, index) => {
-      args.completed[entry.index] = readBatchPoint(
-        entry.item.coordinate,
-        result.results[index]!
-      );
+  const result = await client.runPreparedBacktestBatch(handle, batch);
+  throwIfPreparedTapeErrors(result.errors, result);
+  if (result.results.length !== variants.length) {
+    throw new EngineBacktestError({
+      type: "runtime",
+      subtype: "batch_result_count",
+      message: "runPreparedBacktestBatch returned an unexpected result count",
+      details: { expected: variants.length, actual: result.results.length },
     });
-    const finished = args.completed.filter(
-      (point): point is SweepPoint => point !== undefined
-    );
-    args.input.onProgress(finished.length, finished);
   }
+  return variants.map(({ item }, index) =>
+    readBatchPoint(item.coordinate, result.results[index]!)
+  );
 }
 
-async function executeSweepBatches(input: {
+interface SweepBatchInput {
   readonly clients: readonly BacktestClientLike[];
   readonly runner: BacktestRunnerModule;
   readonly ready: readonly PlannedSweepCoordinate[];
@@ -896,42 +827,63 @@ async function executeSweepBatches(input: {
   readonly mintId: () => string;
   readonly maxVariantsPerBatch: number;
   readonly onProgress: (done: number, points: readonly SweepPoint[]) => void;
-}): Promise<SweepPoint[]> {
+}
+
+/** Batches per worker: small enough that no worker ends long after the rest. */
+const BATCHES_PER_WORKER = 4;
+
+async function executeSweepBatches(
+  input: SweepBatchInput
+): Promise<SweepPoint[]> {
   if (input.ready.length === 0) {
     return [];
   }
-  const workers = input.clients.slice(
-    0,
-    Math.min(input.clients.length, input.ready.length)
+  const workers = input.clients.slice(0, input.ready.length);
+  const queue = splitBatchChunk(
+    input.ready.map((item, index) => ({ index, item })),
+    Math.min(
+      input.maxVariantsPerBatch,
+      Math.ceil(input.ready.length / (workers.length * BATCHES_PER_WORKER))
+    )
   );
-  const chunks = partitionRoundRobin(input.ready, workers.length);
   const completed: Array<SweepPoint | undefined> = Array.from({
     length: input.ready.length,
   });
 
-  await Promise.all(
-    chunks.map(async (chunk, workerIndex) => {
-      const client = workers[workerIndex]!;
-      const prepared = await prepareWorkerTape(
-        client,
-        input.tape,
-        input.buffers
-      );
-      try {
-        await runPreparedWorkerBatches({
-          client,
-          handle: prepared.handle,
-          chunk,
-          completed,
-          input,
-        });
-      } catch (error) {
-        mapPreparedTapeError(error);
-      } finally {
-        await releaseWorkerTape(client, prepared.handle);
-      }
-    })
-  );
+  // A client that runs several batches at once needs the candles only once.
+  const tapes = new Map<BacktestClientLike, Promise<EnginePreparedTape>>();
+  for (const client of workers) {
+    if (!tapes.has(client)) {
+      tapes.set(client, prepareWorkerTape(client, input.tape, input.buffers));
+    }
+  }
+  try {
+    await Promise.all(
+      workers.map(async (client) => {
+        const { handle } = await tapes.get(client)!;
+        for (let next = queue.shift(); next; next = queue.shift()) {
+          const batch = next;
+          const points = await runPreparedBatch(client, handle, batch, input);
+          points.forEach((point, index) => {
+            completed[batch[index]!.index] = point;
+          });
+          const finished = completed.filter(
+            (point): point is SweepPoint => point !== undefined
+          );
+          input.onProgress(finished.length, finished);
+        }
+      })
+    );
+  } catch (error) {
+    // The other workers stop after the batch they are on.
+    queue.length = 0;
+    mapPreparedTapeError(error);
+  } finally {
+    for (const [client, prepared] of tapes) {
+      const tape = await prepared.catch(() => undefined);
+      await releaseWorkerTape(client, tape?.handle);
+    }
+  }
 
   return completed.filter((point): point is SweepPoint => point !== undefined);
 }
@@ -957,21 +909,6 @@ function readBatchPoint(
     error:
       point.errors?.[0]?.message ?? "runPreparedBacktestBatch variant failed",
   };
-}
-
-function partitionRoundRobin<T>(
-  items: readonly T[],
-  workerCount: number
-): Array<Array<{ readonly index: number; readonly item: T }>> {
-  const count = Math.min(Math.max(1, workerCount), items.length);
-  const chunks = Array.from(
-    { length: count },
-    () => [] as Array<{ readonly index: number; readonly item: T }>
-  );
-  items.forEach((item, index) => {
-    chunks[index % count]!.push({ index, item });
-  });
-  return chunks;
 }
 
 function unionTapePlans(plans: readonly EngineSupportedBacktestPlan[]): {

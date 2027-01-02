@@ -57,7 +57,7 @@ For the execution proposal, the human confirms the complete parameter set. Reuse
 
    1. **user override** — any value the operator explicitly supplied, including values already present in a provided config;
    2. **schema default** — the field's JSON Schema `default`;
-   3. **product default** — only a default explicitly documented by this skill or the live product contract. Currently `common.execution.leverage` is `10`, matching the website form; raw Engine omission means 1x;
+   3. **product default** — only a default explicitly documented by this skill or the live product contract. Currently `common.execution.leverage` is `10`, matching the website form; raw Engine omission means 1x. This applies only when the definition's `configSchema` has the field: grid strategies reject `common.execution`;
    4. **no default** — required fields remain unresolved and must be answered; optional fields are proposed as “不设置 / omit”. Do not guess a value or describe omission as a default.
 
    A user override always wins, even when it equals neither default. Preserve explicit `false`, `0`, empty arrays, and empty strings when the schema allows them; they are not missing values.

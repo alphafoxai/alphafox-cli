@@ -70,6 +70,7 @@ export function buildCreateRunRequest(input: {
   readonly dataQualityMode: DataQualityMode;
   readonly engineVersion: string;
   readonly equityCurve?: unknown;
+  readonly fundingIncomplete?: boolean;
   readonly coverageIssues?: readonly TapeCoverageIssue[];
   readonly orders?: unknown;
   readonly openPositions?: unknown;
@@ -107,6 +108,13 @@ export function buildCreateRunRequest(input: {
     executionModel: scenario.executionModel ?? DEFAULT_EXECUTION_MODEL,
     positionSideDual: scenario.exchange.positionSideDual,
     engineVersion,
+    ...(input.metrics.metricsRevision
+      ? { metricsRevision: input.metrics.metricsRevision }
+      : {}),
+    ...(input.metrics.fundingPnl !== undefined
+      ? { fundingPnl: input.metrics.fundingPnl }
+      : {}),
+    ...(input.fundingIncomplete ? { fundingIncomplete: true as const } : {}),
   };
 
   const returnCurve = compressEngineBacktestReturnCurve({

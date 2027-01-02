@@ -66,42 +66,18 @@ export function loadJsonArg(
   }
 }
 
-export type RequestBodySource = "body" | "config" | "none";
-
-export function parseRequestBodyFlags(
-  args: readonly string[],
+/** The JSON of `--body` or `--config`; undefined when neither is given. */
+export function loadRequestBody(
+  input: { readonly body?: string; readonly config?: string },
   options: LoadJsonOptions = {}
-): { readonly body: unknown; readonly source: RequestBodySource } {
-  const bodyIdx = args.indexOf("--body");
-  const configIdx = args.indexOf("--config");
-  if (bodyIdx >= 0 && configIdx >= 0) {
+): unknown {
+  if (input.body !== undefined && input.config !== undefined) {
     throw new RequestBodyError({
       subtype: "body_and_config",
       message: "Use either --body or --config, not both",
       hint: "Prefer --config @file for nested / large objects",
     });
   }
-  if (configIdx >= 0) {
-    const raw = args[configIdx + 1];
-    if (!raw || raw.startsWith("--")) {
-      throw new RequestBodyError({
-        subtype: "missing_config",
-        message: "--config requires @path or inline JSON",
-        hint: "alphafox <command> --config @./payload.json",
-      });
-    }
-    return { body: loadJsonArg(raw, options), source: "config" };
-  }
-  if (bodyIdx >= 0) {
-    const raw = args[bodyIdx + 1];
-    if (!raw || raw.startsWith("--")) {
-      throw new RequestBodyError({
-        subtype: "missing_body",
-        message: "--body requires JSON or @path",
-        hint: "Small payloads: --body '{...}'. Large objects: --config @./payload.json",
-      });
-    }
-    return { body: loadJsonArg(raw, options), source: "body" };
-  }
-  return { body: undefined, source: "none" };
+  const raw = input.config ?? input.body;
+  return raw === undefined ? undefined : loadJsonArg(raw, options);
 }

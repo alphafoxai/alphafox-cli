@@ -46,6 +46,9 @@ export function assembleScenario(input) {
     exchange: {
       positionSideDual: true,
       initialEquity: input.initialEquity,
+      ...(input.marketDataPlatform
+        ? { marketDataPlatform: input.marketDataPlatform }
+        : {}),
     },
     executionModel: resolveExecutionModel(input.executionModel),
     tape,

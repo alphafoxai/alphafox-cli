@@ -67,7 +67,7 @@ export {
 } from "./catalog/operations";
 export { CLI_VERSION, CLI_PACKAGE, CLI_CONTRACT_VERSION } from "./version";
 export { validateCatalogWriteBody } from "./catalog/validate-body";
-export { parseRequestBodyFlags, loadJsonArg } from "./commands/request-body";
+export { loadRequestBody, loadJsonArg } from "./commands/request-body";
 export {
   parseInstallArgs,
   runInstallWizard,

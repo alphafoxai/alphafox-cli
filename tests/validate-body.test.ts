@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 import { validateCatalogWriteBody } from "../src/catalog/validate-body";
 import {
   loadJsonArg,
-  parseRequestBodyFlags,
+  loadRequestBody,
   RequestBodyError,
 } from "../src/commands/request-body";
 
@@ -189,17 +189,15 @@ describe("request body flags", () => {
     const dir = mkdtempSync(join(tmpdir(), "alphafox-body-"));
     const file = join(dir, "start.json");
     writeFileSync(file, JSON.stringify({ closePositions: false }));
-    const fromConfig = parseRequestBodyFlags(["--config", `@${file}`]);
-    assert.equal(fromConfig.source, "config");
-    assert.deepEqual(fromConfig.body, { closePositions: false });
-    const fromBody = parseRequestBodyFlags(["--body", `@${file}`]);
-    assert.equal(fromBody.source, "body");
-    assert.deepEqual(fromBody.body, { closePositions: false });
+    const expected = { closePositions: false };
+    assert.deepEqual(loadRequestBody({ config: `@${file}` }), expected);
+    assert.deepEqual(loadRequestBody({ body: `@${file}` }), expected);
+    assert.equal(loadRequestBody({}), undefined);
   });
 
   it("rejects --body and --config together", () => {
     assert.throws(
-      () => parseRequestBodyFlags(["--body", "{}", "--config", "@x.json"]),
+      () => loadRequestBody({ body: "{}", config: "@x.json" }),
       (err: unknown) => {
         assert.ok(err instanceof RequestBodyError);
         assert.equal(err.subtype, "body_and_config");

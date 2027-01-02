@@ -999,6 +999,7 @@ describe("engine-backtest sweep execute", () => {
       const unexpected = () => { throw new Error("execution must not start"); };
       cmdEngineBacktest(${JSON.stringify(argv)}, ${JSON.stringify(FLAGS)}, ${JSON.stringify(isolatedEnv())}, {
         createNodeBacktestClient: () => ({
+          strategyDefinitions: async () => ({ engineVersion: "test", definitions: [] }),
           planBacktest: async () => (${JSON.stringify(plan)}),
           terminate: () => {},
         }),

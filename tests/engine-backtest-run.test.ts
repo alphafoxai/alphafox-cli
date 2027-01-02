@@ -358,6 +358,27 @@ describe("engine-backtest persist", () => {
     );
   });
 
+  it("stores the funding and the revision of the metrics", () => {
+    const metrics = { ...METRICS, metricsRevision: 3, fundingPnl: -80.74 };
+    const input = {
+      clientRunId: "22222222-2222-2222-2222-222222222222",
+      scenario: sampleScenario(),
+      metrics,
+      exchangeId: "binance",
+      dataQualityMode: "basic" as const,
+      engineVersion: "test-engine",
+    };
+    const { snapshot } = buildCreateRunRequest(input);
+    assert.equal(snapshot.metricsRevision, 3);
+    assert.equal(snapshot.fundingPnl, -80.74);
+    assert.equal("fundingIncomplete" in snapshot, false);
+    assert.equal(
+      buildCreateRunRequest({ ...input, fundingIncomplete: true }).snapshot
+        .fundingIncomplete,
+      true
+    );
+  });
+
   it("builds snapshot fields aligned with web persist", () => {
     const body = buildCreateRunRequest({
       clientRunId: "22222222-2222-2222-2222-222222222222",

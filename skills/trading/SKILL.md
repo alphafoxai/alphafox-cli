@@ -40,13 +40,18 @@ alphafox trading traders create --config @./create-trader.json --dry-run --forma
 alphafox trading traders create --config @./create-trader.json --yes --format json --no-input
 ```
 
-`trading.traders.create` is `high-risk-write` and needs `--yes`. Copy creates follow whatever `risk` the schema reports — `--dry-run` first, then `--yes` when required.
+`trading.traders.create` is `high-risk-write` and needs `--yes`. So do the copy creates (`trading.hl_copy_traders.create`, `trading.rebate_copy_traders.create`), `trading.traders.byId.update_and_start.create` and `lite.xyz_strategies.create`: each of them starts trading at once and has no create-only form.
 
 Default Engine create is **创建即开始**: set `autoStart` to `true` in the body. Omitting `autoStart` is not the same — the server treats a missing flag as do-not-start. Use `autoStart: false` only when the operator explicitly asks to create without starting (创建但不启动 / 暂时不开始 / 先创建不要跑). Do not create-then-`byId.start` as the default path.
 
+**Tell the operator that it starts at once.** This is required, not a courtesy:
+
+- Before asking for approval, say in plain words: 创建后会立即开始交易, which account it uses (模拟盘 or 实盘), and that a live account places orders with real funds. The `--dry-run` output carries this as `data.startsTrading` and `data.notice`; relay it.
+- After success, say that the strategy is already running (or, with `autoStart: false`, that it is created but not started), give the dashboard link, and say how to stop it. `meta.startsTrading` and `meta.notice` repeat what was requested; read the trader status before you report it as running.
+
 After a successful create (or a later start), include the trader dashboard URL from `alphafox-shared` (`https://www.alphafox.app/zh/dashboard/traders/{traderId}`).
 
-Create `config` must include `common.execution.leverage` unless the operator chose another value. Default **10**, matching the website form. Omitting it is not 10x — Engine uses **1x**.
+Set `common.execution.leverage` when the `configSchema` of the strategy definition has that field. Default **10**, matching the website form; omitting it is not 10x — Engine uses **1x**. Grid strategies (`grid`, `smart_grid`, `dca_grid`, `smart_dca_grid`, `lite_xyz_grid`, `lite_dca_grid`) and `polymarket_copy_trading` have no such field and reject it: leave it out.
 
 If a required field is missing, re-read the schema and ask the operator. Do not invent ids. The CLI has no authoring-session surface; instantiate from a definition, connector, and config.
 

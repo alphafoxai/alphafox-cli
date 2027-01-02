@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { isSecureEndpoint } from "../http/same-site";
 
 export type ProfileName = "production" | "staging" | "local";
 
@@ -53,6 +54,11 @@ const DEFAULTS: Record<ProfileName, ProfileConfig> = {
     contractVersion: "2026-08-13",
   },
 };
+
+/** The profile as shipped, without the config file or the environment. */
+export function builtInProfile(name: ProfileName): ProfileConfig {
+  return DEFAULTS[name];
+}
 
 export function defaultConfigDir(env: NodeJS.ProcessEnv = process.env): string {
   if (env.ALPHAFOX_CONFIG_DIR?.trim()) {
@@ -117,14 +123,36 @@ export function resolveProfile(
   env: NodeJS.ProcessEnv = process.env,
   options: { readonly unsafeCustomEndpoint?: string } = {}
 ): ProfileConfig {
+  const profile = resolveEndpoints(name, env, options);
+  for (const endpoint of [profile.apiBaseUrl, profile.issuer]) {
+    if (!isSecureEndpoint(endpoint)) {
+      throw Object.assign(
+        new Error(
+          `Refusing endpoint ${endpoint}: use https://, or http:// on this computer only (localhost, 127.0.0.1).`
+        ),
+        { type: "usage", subtype: "insecure_endpoint", status: 400 }
+      );
+    }
+  }
+  return profile;
+}
+
+function resolveEndpoints(
+  name: ProfileName | string | undefined,
+  env: NodeJS.ProcessEnv,
+  options: { readonly unsafeCustomEndpoint?: string }
+): ProfileConfig {
   const file = loadConfigFile(env);
   const profileName = (name ||
     env.ALPHAFOX_PROFILE ||
     file.activeProfile ||
     "production") as ProfileName;
   if (!DEFAULTS[profileName]) {
-    throw new Error(
-      `Unknown profile "${profileName}". Use production|staging|local.`
+    throw Object.assign(
+      new Error(
+        `Unknown profile "${profileName}". Use production|staging|local.`
+      ),
+      { type: "usage", subtype: "unknown_profile", status: 400 }
     );
   }
   const base = { ...DEFAULTS[profileName], ...(file.profiles[profileName] ?? {}) };

@@ -272,7 +272,7 @@ describe("engine-backtest dca first-order amount projection", () => {
         defaultExecutionModel: DEFAULT_EXECUTION_MODEL,
       }
     );
-    const expected = prepareEngineBacktestConfig(sourceConfig);
+    const expected = prepareEngineBacktestConfig(sourceConfig, { id: "dca" });
     assert.deepEqual(planned[0], expected);
     assert.deepEqual(assembled[0], expected);
     const params = (

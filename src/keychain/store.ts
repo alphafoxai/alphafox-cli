@@ -6,21 +6,29 @@
 
 import { createHash } from "node:crypto";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   readFileSync,
+  renameSync,
+  statSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
-import { execFileSync } from "node:child_process";
+import { dirname, join } from "node:path";
 import {
   linuxSecretServiceAvailable,
   linuxSecretServiceDelete,
   linuxSecretServiceRead,
   linuxSecretServiceWrite,
 } from "./linux-secret-service";
+import {
+  macosKeychainDelete,
+  macosKeychainProblem,
+  macosKeychainRead,
+  macosKeychainWrite,
+} from "./macos-security";
 import {
   windowsCredentialAvailable,
   windowsCredentialDelete,
@@ -126,7 +134,10 @@ export function saveTokens(
   env: NodeJS.ProcessEnv = process.env
 ): TokenStorageResult {
   const payload = JSON.stringify(tokens);
+  const path = fileFallbackPath(profile, env);
   if (tryKeychainWrite(profile, payload, env)) {
+    // An older copy in the file would outlive a later logout of the keychain.
+    removeIfPresent(path);
     lastSaveResult = {
       backend: "keychain",
       kind: probeOsKeychain(env).kind,
@@ -134,9 +145,9 @@ export function saveTokens(
     };
     return lastSaveResult;
   }
-  const path = fileFallbackPath(profile, env);
-  mkdirSync(join(path, ".."), { recursive: true });
-  writeFileSync(path, payload, { mode: 0o600 });
+  // The refresh token rotates: an older copy left behind is no longer valid.
+  tryKeychainDelete(profile, env);
+  writePrivateFile(path, payload);
   const intentionalFile = env.ALPHAFOX_FORCE_FILE_KEYCHAIN === "1";
   lastSaveResult = {
     backend: "file",
@@ -179,15 +190,42 @@ export function loadTokens(
     };
   }
 
-  const fromKc = tryKeychainRead(profile, env);
-  if (fromKc) {
-    return JSON.parse(fromKc) as StoredTokens;
+  const fromKeychain = parseTokens(tryKeychainRead(profile, env));
+  const fromFile = parseTokens(readPrivateFile(fileFallbackPath(profile, env)));
+  if (fromKeychain && fromFile) {
+    return fromFile.expiresAt > fromKeychain.expiresAt
+      ? fromFile
+      : fromKeychain;
   }
-  const path = fileFallbackPath(profile, env);
-  if (!existsSync(path)) {
-    return null;
+  return fromKeychain ?? fromFile;
+}
+
+function parseTokens(payload: string | null): StoredTokens | null {
+  return payload ? (JSON.parse(payload) as StoredTokens) : null;
+}
+
+/** The file appears complete and with mode 0600, never half-written or open. */
+function writePrivateFile(path: string, payload: string): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+  const temporary = `${path}.${process.pid}.tmp`;
+  removeIfPresent(temporary);
+  writeFileSync(temporary, payload, { mode: 0o600, flag: "wx" });
+  renameSync(temporary, path);
+}
+
+/** Older versions kept the mode of a file that already existed. */
+function readPrivateFile(path: string): string | null {
+  if (!existsSync(path)) return null;
+  if (process.platform !== "win32" && (statSync(path).mode & 0o077) !== 0) {
+    chmodSync(path, 0o600);
   }
-  return JSON.parse(readFileSync(path, "utf8")) as StoredTokens;
+  return readFileSync(path, "utf8");
+}
+
+function removeIfPresent(path: string): void {
+  if (existsSync(path)) {
+    unlinkSync(path);
+  }
 }
 
 export function deleteTokens(
@@ -195,10 +233,18 @@ export function deleteTokens(
   env: NodeJS.ProcessEnv = process.env
 ): void {
   tryKeychainDelete(profile, env);
-  const path = fileFallbackPath(profile, env);
-  if (existsSync(path)) {
-    unlinkSync(path);
-  }
+  removeIfPresent(fileFallbackPath(profile, env));
+}
+
+/** Why the stored session cannot be read; null when there is simply none. */
+export function tokenStorageProblem(
+  profile: string,
+  env: NodeJS.ProcessEnv = process.env
+): string | null {
+  return env.ALPHAFOX_FORCE_FILE_KEYCHAIN !== "1" &&
+    keychainPlatform(env) === "darwin"
+    ? macosKeychainProblem(serviceName(profile), accountName())
+    : null;
 }
 
 export function tokenFingerprint(token: string): string {
@@ -226,41 +272,7 @@ function tryKeychainWrite(
     return windowsCredentialWrite(profile, payload, env);
   }
   if (platform === "darwin") {
-    try {
-      // delete existing silently
-      try {
-        execFileSync(
-          "security",
-          [
-            "delete-generic-password",
-            "-s",
-            serviceName(profile),
-            "-a",
-            accountName(),
-          ],
-          { stdio: "ignore" }
-        );
-      } catch {
-        // none
-      }
-      execFileSync(
-        "security",
-        [
-          "add-generic-password",
-          "-s",
-          serviceName(profile),
-          "-a",
-          accountName(),
-          "-w",
-          payload,
-          "-U",
-        ],
-        { stdio: "ignore" }
-      );
-      return true;
-    } catch {
-      return false;
-    }
+    return macosKeychainWrite(serviceName(profile), accountName(), payload);
   }
   return false;
 }
@@ -280,23 +292,7 @@ function tryKeychainRead(
     return windowsCredentialRead(profile, env);
   }
   if (platform === "darwin") {
-    try {
-      const out = execFileSync(
-        "security",
-        [
-          "find-generic-password",
-          "-s",
-          serviceName(profile),
-          "-a",
-          accountName(),
-          "-w",
-        ],
-        { encoding: "utf8" }
-      );
-      return out.trim();
-    } catch {
-      return null;
-    }
+    return macosKeychainRead(serviceName(profile), accountName());
   }
   return null;
 }
@@ -315,20 +311,6 @@ function tryKeychainDelete(profile: string, env: NodeJS.ProcessEnv): void {
     return;
   }
   if (platform === "darwin") {
-    try {
-      execFileSync(
-        "security",
-        [
-          "delete-generic-password",
-          "-s",
-          serviceName(profile),
-          "-a",
-          accountName(),
-        ],
-        { stdio: "ignore" }
-      );
-    } catch {
-      // none
-    }
+    macosKeychainDelete(serviceName(profile), accountName());
   }
 }

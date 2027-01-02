@@ -1,9 +1,16 @@
 import assert from "node:assert/strict";
-import { chmodSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { linuxSecretServiceArgs } from "../src/keychain/linux-secret-service";
+import { macosAddPasswordCommand } from "../src/keychain/macos-security";
 import { windowsCredentialTarget } from "../src/keychain/windows-credential";
 import {
   deleteTokens,
@@ -98,6 +105,38 @@ describe("OS keychain backends", () => {
       assert.equal(loadTokens("local", env)?.accessToken, "access-win-1");
       deleteTokens("local", env);
       assert.equal(loadTokens("local", env), null);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("quotes the macOS entry for standard input and refuses a cut line", () => {
+    assert.equal(
+      macosAddPasswordCommand("alphafox-cli.local", "oauth-tokens", '{"a":"b\\\\c"}'),
+      'add-generic-password -U -s "alphafox-cli.local" -a "oauth-tokens" -w "{\\"a\\":\\"b\\\\\\\\c\\"}"\n'
+    );
+    assert.equal(macosAddPasswordCommand("s", "a", "x".repeat(5_000)), null);
+    assert.equal(macosAddPasswordCommand("s", "a", "one\ntwo"), null);
+  });
+
+  it("keeps the token file private, also one that was open before", () => {
+    const dir = mkdtempSync(join(tmpdir(), "alphafox-file-mode-"));
+    const env: NodeJS.ProcessEnv = {
+      ALPHAFOX_FORCE_FILE_KEYCHAIN: "1",
+      ALPHAFOX_KEYCHAIN_DIR: dir,
+    };
+    const path = join(dir, "local.tokens.json");
+    const mode = () => statSync(path).mode & 0o777;
+    try {
+      saveTokens("local", sample, env);
+      assert.equal(mode(), 0o600);
+      chmodSync(path, 0o644);
+      assert.equal(loadTokens("local", env)?.accessToken, "access-linux-1");
+      assert.equal(mode(), 0o600);
+      chmodSync(path, 0o644);
+      saveTokens("local", { ...sample, accessToken: "second" }, env);
+      assert.equal(mode(), 0o600);
+      assert.deepEqual(readdirSync(dir), ["local.tokens.json"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

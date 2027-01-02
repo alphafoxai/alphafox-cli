@@ -8,6 +8,7 @@ import { checkCliCompatibility } from "./compatibility";
 import registryJson from "./generated/registry.json";
 import schemasJson from "./generated/schemas.json";
 import { isOmittedCatalogOperation } from "./omit";
+import { raisedRisk } from "../safety/starts-trading";
 
 export interface CatalogOperation {
   readonly operationId: string;
@@ -86,9 +87,9 @@ const generatedSchemas = schemasJson as Record<string, OperationSchemaDocument>;
 export const CATALOG_SOURCE: CatalogSource = generated.source;
 export const CATALOG_VERSION = generated.compatibility.contractVersion;
 export const CATALOG_OPERATIONS: readonly CatalogOperation[] =
-  generated.operations.filter(
-    (op) => !isOmittedCatalogOperation(op.operationId)
-  );
+  generated.operations
+    .filter((op) => !isOmittedCatalogOperation(op.operationId))
+    .map((op) => ({ ...op, risk: raisedRisk(op.operationId, op.risk) }));
 export const COMPATIBILITY_RANGE: CompatibilityRange = generated.compatibility;
 
 export function getCompatibilityRange(): CompatibilityRange {
@@ -142,7 +143,10 @@ export function getOperationSchemaDocument(
   operationId: string
 ): OperationSchemaDocument | undefined {
   if (isOmittedCatalogOperation(operationId)) return undefined;
-  return generatedSchemas[operationId];
+  const document = generatedSchemas[operationId];
+  return (
+    document && { ...document, risk: raisedRisk(operationId, document.risk) }
+  );
 }
 
 export function extractPathParamNames(template: string): string[] {
@@ -185,15 +189,28 @@ export function buildCapabilityManifest() {
   };
 }
 
+function pathParameterError(key: string, message: string): Error {
+  return Object.assign(new Error(message), {
+    type: "usage",
+    subtype: "path_parameter",
+    status: 400,
+    hint: `Pass --${key} <${key}>`,
+  });
+}
+
 /** Resolve path templates like /api/v1/engine-backtest/experiments/{experimentId}. */
 export function resolveOperationPath(
   template: string,
   params: Record<string, string>
 ): string {
   return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key: string) => {
-    const value = params[key];
+    const value = params[key]?.trim();
     if (!value) {
-      throw new Error(`Missing path parameter: ${key}`);
+      throw pathParameterError(key, `Missing path parameter: ${key}`);
+    }
+    // These would name another operation than the one that was confirmed.
+    if (value === "." || value === ".." || /[/\\?#%]/.test(value)) {
+      throw pathParameterError(key, `Invalid path parameter: ${key}`);
     }
     return encodeURIComponent(value);
   });

@@ -131,13 +131,36 @@ function fakeClient(
   };
 }
 
+const DCA = { id: "dca" };
+
+const schemaWith = (common: Record<string, unknown>) => ({
+  type: "object",
+  properties: { common: { type: "object", properties: common } },
+});
+
 describe("web UI config defaults", () => {
+  it("adds leverage only where the strategy has the field", () => {
+    const config = { common: {}, strategy: { symbols: ["BTC/USDT:USDT"] } };
+    const grid = { id: "grid", configSchema: schemaWith({ risk: {} }) };
+    assert.equal(applyWebUiConfigDefaults(config, grid), config);
+    const rsi = {
+      id: "rsi",
+      configSchema: schemaWith({
+        execution: { type: "object", properties: { leverage: {} } },
+      }),
+    };
+    assert.deepEqual(applyWebUiConfigDefaults(config, rsi), {
+      common: { execution: { leverage: WEB_UI_DEFAULT_LEVERAGE } },
+      strategy: { symbols: ["BTC/USDT:USDT"] },
+    });
+  });
+
   it("fills omitted leverage with the website default of 10", () => {
     assert.deepEqual(
       applyWebUiConfigDefaults({
         common: { execution: { openMinPosition: true } },
         strategy: { symbols: ["PAXG/USDT:USDT"] },
-      }),
+      }, DCA),
       {
         common: {
           execution: { openMinPosition: true, leverage: WEB_UI_DEFAULT_LEVERAGE },
@@ -150,7 +173,7 @@ describe("web UI config defaults", () => {
   it("fills leverage when common.execution is missing entirely", () => {
     const next = applyWebUiConfigDefaults({
       strategy: { symbols: ["PAXG/USDT:USDT"] },
-    }) as { common: { execution: { leverage: number } } };
+    }, DCA) as { common: { execution: { leverage: number } } };
     assert.equal(next.common.execution.leverage, 10);
   });
 
@@ -158,13 +181,13 @@ describe("web UI config defaults", () => {
     const config = {
       common: { execution: { leverage: 5 } },
     };
-    assert.equal(applyWebUiConfigDefaults(config), config);
+    assert.equal(applyWebUiConfigDefaults(config, DCA), config);
   });
 
   it("replaces non-positive leverage the engine would treat as 1x", () => {
     const next = applyWebUiConfigDefaults({
       common: { execution: { leverage: 0 } },
-    }) as { common: { execution: { leverage: number } } };
+    }, DCA) as { common: { execution: { leverage: number } } };
     assert.equal(next.common.execution.leverage, 10);
   });
 
@@ -174,19 +197,15 @@ describe("web UI config defaults", () => {
       strategy: { symbol: "BTC/USDT:USDT" },
     };
     assert.deepEqual(
-      applyWebUiConfigDefaults(config, "moving_average_breakout"),
+      applyWebUiConfigDefaults(config, { id: "moving_average_breakout" }),
       config
     );
     assert.deepEqual(
-      applyWebUiConfigDefaults(config, " moving_average_breakout "),
+      prepareEngineBacktestConfig(config, { id: "moving_average_breakout" }),
       config
     );
     assert.deepEqual(
-      prepareEngineBacktestConfig(config, "moving_average_breakout"),
-      config
-    );
-    assert.deepEqual(
-      applyWebUiConfigDefaults(config, "dca"),
+      applyWebUiConfigDefaults(config, DCA),
       {
         common: {
           execution: { openMinPosition: true, leverage: WEB_UI_DEFAULT_LEVERAGE },
@@ -207,7 +226,7 @@ describe("web UI config defaults", () => {
           },
         },
       },
-    }) as {
+    }, DCA) as {
       common: { execution: { leverage: number } };
       strategy: { longDecisionLogic: { params: { initialMarginPercent: number } } };
     };
@@ -285,7 +304,7 @@ describe("web UI config defaults", () => {
         defaultExecutionModel: DEFAULT_EXECUTION_MODEL,
       }
     );
-    const expected = prepareEngineBacktestConfig(sourceConfig);
+    const expected = prepareEngineBacktestConfig(sourceConfig, DCA);
     assert.deepEqual(planned[0], expected);
     assert.deepEqual(assembled[0], expected);
     assert.equal(

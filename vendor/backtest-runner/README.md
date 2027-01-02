@@ -64,6 +64,8 @@ const scenario = assembleScenario({
 | `loadTape(request, options?)` | 拉数 + 缓存缺口补齐 + 覆盖率校验 |
 | `assembleScenario(input)` | 组装 `EngineBacktestScenario`，不跑 wasm |
 
+`loadTape` 每次都加载资金费历史和各市场的最高杠杆，引擎据此结算资金费、计算维持保证金。策略自身读取资金费（`needsFunding`）时，缺历史会报错；否则跳过该市场，由引擎在 `warnings` 里说明。
+
 `loadTape` 可注入 `ohlcvFetcher` / `fundingFetcher` / `marketsLoader`，单测不得打真实交易所。任一注入器出现时，本包拒绝再构造 live ccxt client。
 
 ## 缓存

@@ -34,6 +34,7 @@ import {
   requireCompletedPreparedRun,
 } from "./prepared-tape";
 import { createProgressEmitter } from "./progress";
+import { resolveStrategyDefinition } from "./strategy-definition";
 import { mergeReplayTimeframeWithPlan } from "./replay-timeframe";
 import {
   loadBacktestRunner,
@@ -44,6 +45,7 @@ import type {
   BacktestClientLike,
   BacktestRunnerModule,
   BacktestWasmModule,
+  EngineBacktestMetrics,
   EngineBacktestPlan,
   EngineBacktestRunArgs,
   EngineBacktestRunSuccess,
@@ -285,13 +287,10 @@ export async function executeEngineBacktestRun(
     requireAuth(profile, env, tokensFn);
   }
 
-  const config = prepareEngineBacktestConfig(
-    loadEngineBacktestConfig(args.configRaw, {
-      cwd: deps.cwd,
-      readFile: deps.readFile,
-    }),
-    args.definitionId
-  );
+  const sourceConfig = loadEngineBacktestConfig(args.configRaw, {
+    cwd: deps.cwd,
+    readFile: deps.readFile,
+  });
 
   let experimentId = args.experimentId;
   if (!experimentId && !createExperiment) {
@@ -336,22 +335,13 @@ export async function executeEngineBacktestRun(
       await client.init();
     }
 
-    let configSchemaVersion = args.configSchemaVersion;
-    if (configSchemaVersion === undefined) {
-      const listed = await client.strategyDefinitions();
-      const found = listed.definitions.find((d) => d.id === args.definitionId);
-      const version = found?.configSchemaVersion;
-      if (typeof version !== "number" || !Number.isInteger(version) || version <= 0) {
-        throw new EngineBacktestError({
-          type: "runtime",
-          subtype: "config_schema_version_unresolved",
-          message: `strategyDefinitions() has no configSchemaVersion for "${args.definitionId}"`,
-          hint: "Pass --config-schema-version explicitly.",
-          details: { definitionId: args.definitionId },
-        });
-      }
-      configSchemaVersion = version;
-    }
+    const definition = await resolveStrategyDefinition(
+      client,
+      args.definitionId,
+      args.configSchemaVersion
+    );
+    const { configSchemaVersion } = definition;
+    const config = prepareEngineBacktestConfig(sourceConfig, definition);
 
     const plan = await client.planBacktest({
       definitionId: args.definitionId,
@@ -468,7 +458,7 @@ export async function executeEngineBacktestRun(
       configSchemaVersion,
       config: prepareEngineBacktestConfig(
         plan.effectiveConfig ?? config,
-        args.definitionId
+        definition
       ),
       subscriptionTier,
       initialEquity: args.initialEquity!,
@@ -498,6 +488,8 @@ export async function executeEngineBacktestRun(
       await releaseWorkerTape(client, prepared.handle);
     }
 
+    const warnings = result.warnings ?? [];
+    const fundingIncomplete = isFundingIncomplete(result.metrics, warnings);
     const engineVersion =
       result.engineVersion?.trim() ||
       (typeof client.version === "function" ? (await client.version()).trim() : "") ||
@@ -546,6 +538,7 @@ export async function executeEngineBacktestRun(
         dataQualityMode: args.dataQualityMode,
         engineVersion,
         equityCurve: result.equityCurve,
+        fundingIncomplete,
         coverageIssues: tapeResult.coverageIssues,
         orders: result.orders,
         openPositions: result.openPositions,
@@ -565,6 +558,8 @@ export async function executeEngineBacktestRun(
 
     return {
       metrics: result.metrics,
+      warnings,
+      fundingIncomplete,
       engineVersion,
       experimentId,
       runId: persistedRunId,
@@ -577,6 +572,19 @@ export async function executeEngineBacktestRun(
   } finally {
     client.terminate();
   }
+}
+
+/** First revision that settles funding and warns when history is missing. */
+const FUNDING_METRICS_REVISION = 3;
+
+function isFundingIncomplete(
+  metrics: EngineBacktestMetrics,
+  warnings: readonly string[]
+): boolean {
+  return (
+    (metrics.metricsRevision ?? 1) >= FUNDING_METRICS_REVISION &&
+    warnings.some((warning) => warning.startsWith("funding "))
+  );
 }
 
 export function engineBacktestHelpData(): {

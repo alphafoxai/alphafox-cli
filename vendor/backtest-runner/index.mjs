@@ -59,11 +59,11 @@ export {
   mapWithConcurrency,
   resolveTapeSeriesConcurrency,
 } from "./lib/tape-loader-concurrency.mjs";
+export { inferFundingIntervals, loadTapeFunding } from "./lib/funding.mjs";
 export {
   loadTape,
   resolveTapeCache,
   effectiveTapeEndMs,
-  inferFundingIntervals,
   classifyTapeSymbolsForPreflight,
   resolveEngineBacktestPrecisionMode,
 } from "./lib/tape-loader.mjs";

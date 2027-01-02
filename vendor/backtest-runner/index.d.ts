@@ -48,6 +48,8 @@ export function resolveTapeExchange(
 export interface TapeExchangeRuntimeConfig {
   readonly ohlcvPageLimit: number;
   readonly fundingPageLimit: number;
+  /** The venue ignores the start time and serves numbered pages, newest first. */
+  readonly fundingPagesFromNewest?: boolean;
   readonly requestParams: Readonly<Record<string, unknown>>;
   readonly constructorOptions?: Readonly<Record<string, unknown>>;
   readonly unsupportedTimeframes?: readonly string[];
@@ -178,6 +180,8 @@ export interface EngineBacktestTapeMarket {
   readonly amountMax?: number;
   readonly priceMin?: number;
   readonly costMin?: number;
+  /** Highest leverage of the market; the engine derives the maintenance margin. */
+  readonly leverageMax?: number;
 }
 
 export interface EngineBacktestTapeSeriesRef {
@@ -221,6 +225,7 @@ export interface EngineBacktestScenario {
   readonly exchange: {
     readonly positionSideDual: boolean;
     readonly initialEquity: number;
+    readonly marketDataPlatform?: string;
   };
   readonly executionModel: EngineBacktestExecutionModel;
   readonly tape: EngineBacktestTapeInput;
@@ -267,6 +272,7 @@ export interface TapeSymbolMarket {
     readonly amount?: { readonly min?: number; readonly max?: number };
     readonly price?: { readonly min?: number };
     readonly cost?: { readonly min?: number };
+    readonly leverage?: { readonly max?: number };
   };
 }
 
@@ -292,6 +298,10 @@ export interface TapeLoadRequest {
   readonly baseTimeframe?: string;
   readonly timeframes: readonly string[];
   readonly seriesRequirements?: readonly EngineBacktestSeriesRequirement[];
+  /**
+   * The strategy reads funding, so a symbol without history fails the run.
+   * The history is loaded for every run, because the engine settles it.
+   */
   readonly needsFunding?: boolean;
   readonly auxiliaryDataRequirements?: readonly EngineBacktestAuxiliaryDataRequirement[];
   readonly fromMs: number;
@@ -382,6 +392,7 @@ export interface AssembleScenarioInput {
   readonly config: unknown;
   readonly subscriptionTier: EngineBacktestSubscriptionTier;
   readonly initialEquity: number;
+  readonly marketDataPlatform?: string;
   readonly traderName?: string;
   readonly traderId?: string;
   readonly tape?: EngineBacktestTapeInput;
@@ -437,6 +448,29 @@ export function effectiveTapeEndMs(
   baseTimeframe?: string
 ): number;
 
+/** Funding history per symbol. A symbol without history is left out unless `required`. */
+export function loadTapeFunding(request: {
+  readonly exchange: {
+    fetchFundingRateHistory(
+      symbol: string,
+      since?: number,
+      limit?: number,
+      params?: Record<string, unknown>
+    ): Promise<
+      ReadonlyArray<{ readonly timestamp?: number; readonly fundingRate?: number }>
+    >;
+  };
+  readonly exchangeLabel: string;
+  readonly runtimeConfig: TapeExchangeRuntimeConfig;
+  readonly symbols: readonly string[];
+  readonly fromMs: number;
+  readonly toMs: number;
+  readonly required: boolean;
+  readonly concurrency: number;
+  readonly optionalTimeoutMs?: number;
+  readonly signal?: AbortSignal;
+  readonly onSymbol?: (symbol: string, loaded: number) => void;
+}): Promise<Record<string, EngineBacktestFundingSample[]>>;
 export function inferFundingIntervals(
   samples: readonly Omit<EngineBacktestFundingSample, "interval">[]
 ): EngineBacktestFundingSample[];

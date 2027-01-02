@@ -100,8 +100,10 @@ alphafox api GET /api/v1/me
 ## Security
 
 - Tokens live in the OS keychain (or controlled test injection). **Never** in config files or `--token` argv.
+- Stored tokens, including the refresh token, only go to the site that issued them. Endpoints need `https://`, except on this computer.
 - Profiles: `production` (default), `staging`, `local` — isolated issuer/audience/client (ADR 0003).
-- High-risk writes require `--yes`. Automation tokens are **deferred** (ADR 0004).
+- High-risk writes require `--yes`. Everything that starts a strategy counts as high-risk, and the CLI says that it will trade at once. Automation tokens are **deferred** (ADR 0004).
+- A misspelled flag stops the command (exit `64`) before anything is sent.
 - Raw `api` only hits allowlisted `/api/v1/*` facade paths.
 - Writes validate `--body` / `--config @file` against the catalog schema
   before HTTP. Agents must `alphafox schema <operationId>` first and must

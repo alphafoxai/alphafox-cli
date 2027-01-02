@@ -23,7 +23,7 @@ export function splitCommandTokens(tokens: readonly string[]): {
   let help = false;
   let inFlags = false;
   for (const token of tokens) {
-    if (!inFlags && (token === "--help" || token === "-h")) {
+    if (token === "--help" || token === "-h") {
       help = true;
       continue;
     }

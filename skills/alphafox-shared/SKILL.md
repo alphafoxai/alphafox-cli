@@ -114,6 +114,8 @@ Uncataloged writes cannot carry a non-empty body. Find the `operationId` first.
 ## Risk
 
 - `high-risk-write` and uncataloged mutations (`unknown`) require `--yes` (exit code `10` if missing).
+- Operations that start a strategy are always `high-risk-write` here, and report `startsTrading` and `notice` in the dry run, in the confirmation error (`error.details`) and in `meta` after success. Relay the notice to the operator before and after.
+- A flag that a command does not know stops it with exit code `64` (`unknown_flag`); nothing is sent. Fix the spelling instead of removing the flag. Reads pass unknown flags on as query parameters unless they look like a typing error.
 - Prefer `--dry-run` first for trader create/start/stop and withdrawals.
 - Never auto-retry unknown write outcomes.
 - CLI `--yes` is a client-side confirmation. The server enforces role, ownership, plan, and wallet-security checks, not per-operation scopes.

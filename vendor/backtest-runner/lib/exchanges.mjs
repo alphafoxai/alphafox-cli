@@ -122,6 +122,7 @@ export function tapeExchangeRuntimeConfig(exchange) {
       return {
         ohlcvPageLimit: 1000,
         fundingPageLimit: 100,
+        fundingPagesFromNewest: true,
         requestParams: { productType: "USDT-FUTURES" },
       };
     case "hyperliquid":

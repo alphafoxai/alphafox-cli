@@ -33,6 +33,10 @@ import {
   throwIfPreparedTapeErrors,
 } from "./prepared-tape";
 import { createProgressEmitter } from "./progress";
+import {
+  resolveStrategyDefinition,
+  type RuntimeStrategyDefinition,
+} from "./strategy-definition";
 import { mergeReplayTimeframeWithPlan } from "./replay-timeframe";
 import {
   loadBacktestRunner,
@@ -153,23 +157,14 @@ export async function executeEngineBacktestSweep(
     requireAuth(profile, env, tokensFn);
   }
 
-  const config = asConfigRecord(
-    prepareEngineBacktestConfig(
-      loadEngineBacktestConfig(args.configRaw, {
-        cwd: deps.cwd,
-        readFile: deps.readFile,
-      }),
-      args.definitionId
-    )
-  );
-  const axisInputs = parseSweepAxesDocument(
-    loadConfigValue(args.axesRaw, {
-      cwd: deps.cwd,
-      readFile: deps.readFile,
-    }),
-    config,
-    args.mode
-  );
+  const sourceConfig = loadEngineBacktestConfig(args.configRaw, {
+    cwd: deps.cwd,
+    readFile: deps.readFile,
+  });
+  const axesDocument = loadConfigValue(args.axesRaw, {
+    cwd: deps.cwd,
+    readFile: deps.readFile,
+  });
 
   const { wasm, runner } = await loadRuntime(deps, { ...env, ALPHAFOX_PROFILE: profile.name });
   const clients: BacktestClientLike[] = [];
@@ -180,11 +175,16 @@ export async function executeEngineBacktestSweep(
       await client.init();
     }
 
-    const configSchemaVersion = await resolveConfigSchemaVersion(
+    const definition = await resolveStrategyDefinition(
       client,
       args.definitionId,
       args.configSchemaVersion
     );
+    const { configSchemaVersion } = definition;
+    const config = asConfigRecord(
+      prepareEngineBacktestConfig(sourceConfig, definition)
+    );
+    const axisInputs = parseSweepAxesDocument(axesDocument, config, args.mode);
     let subscriptionTier: SubscriptionTier = args.tier ?? "pro";
     if (persist) {
       const accountTier = await loadAccountSubscriptionTier(api, profile, env);
@@ -233,8 +233,7 @@ export async function executeEngineBacktestSweep(
     for (const [index, coordinate] of standardPlan.coordinates.entries()) {
       const planned = await planCoordinate({
         client,
-        definitionId: args.definitionId,
-        configSchemaVersion,
+        definition,
         config,
         axes: coarsePlan.axes,
         coordinate,
@@ -351,8 +350,7 @@ export async function executeEngineBacktestSweep(
           plannedByKey.get(coordinateKey(coordinate)) ??
           (await planCoordinate({
             client,
-            definitionId: args.definitionId!,
-            configSchemaVersion,
+            definition,
             config,
             axes: coarsePlan.axes,
             coordinate,
@@ -745,33 +743,9 @@ async function loadRuntime(
   return { wasm: wasmLoaded.module, runner: runnerLoaded.module };
 }
 
-async function resolveConfigSchemaVersion(
-  client: BacktestClientLike,
-  definitionId: string,
-  explicit?: number
-): Promise<number> {
-  if (explicit !== undefined) {
-    return explicit;
-  }
-  const listed = await client.strategyDefinitions();
-  const found = listed.definitions.find((d) => d.id === definitionId);
-  const version = found?.configSchemaVersion;
-  if (typeof version !== "number" || !Number.isInteger(version) || version <= 0) {
-    throw new EngineBacktestError({
-      type: "runtime",
-      subtype: "config_schema_version_unresolved",
-      message: `strategyDefinitions() has no configSchemaVersion for "${definitionId}"`,
-      hint: "Pass --config-schema-version explicitly.",
-      details: { definitionId },
-    });
-  }
-  return version;
-}
-
 async function planCoordinate(input: {
   readonly client: BacktestClientLike;
-  readonly definitionId: string;
-  readonly configSchemaVersion: number;
+  readonly definition: RuntimeStrategyDefinition;
   readonly config: SweepConfigRecord;
   readonly axes: SweepPlan["axes"];
   readonly coordinate: SweepCoordinate;
@@ -779,13 +753,13 @@ async function planCoordinate(input: {
   const nextConfig = asConfigRecord(
     prepareEngineBacktestConfig(
       applySweepCoordinate(input.config, input.axes, input.coordinate),
-      input.definitionId
+      input.definition
     )
   );
   try {
     const plan = await input.client.planBacktest({
-      definitionId: input.definitionId,
-      configSchemaVersion: input.configSchemaVersion,
+      definitionId: input.definition.id,
+      configSchemaVersion: input.definition.configSchemaVersion,
       config: nextConfig,
     });
     if (!isSupportedPlan(plan)) {
@@ -800,7 +774,7 @@ async function planCoordinate(input: {
           subtype: "plan_unsupported",
           message:
             reason.message ??
-            `planBacktest does not support definition "${input.definitionId}"`,
+            `planBacktest does not support definition "${input.definition.id}"`,
           code: reason.code,
           details: { reason, plan, coordinate: input.coordinate },
         });
@@ -810,7 +784,7 @@ async function planCoordinate(input: {
         status: "failed",
         error:
           reason?.message ??
-          `planBacktest does not support definition "${input.definitionId}"`,
+          `planBacktest does not support definition "${input.definition.id}"`,
       };
     }
     return {

@@ -15,6 +15,7 @@ import {
   resolveTapeExchange,
   tapeExchangeRuntimeConfig,
 } from "./exchanges.mjs";
+import { loadTapeFunding } from "./funding.mjs";
 import {
   buildCcxtConstructorOptions,
   ccxtExchangeClientCacheKey,
@@ -35,16 +36,9 @@ import {
 const DAY_MS = 86_400_000;
 const MARKETS_PROGRESS_END = 0.05;
 const OHLCV_PROGRESS_END = 0.95;
-const FUNDING_INTERVAL_TOLERANCE_MS = 5 * 60_000;
 const CCXT_PRECISION_MODE_DECIMAL_PLACES = 2;
 const CCXT_PRECISION_MODE_SIGNIFICANT_DIGITS = 3;
 const CCXT_PRECISION_MODE_TICK_SIZE = 4;
-const FUNDING_INTERVALS = [
-  { interval: "1h", spacingMs: 3_600_000 },
-  { interval: "2h", spacingMs: 7_200_000 },
-  { interval: "4h", spacingMs: 14_400_000 },
-  { interval: "8h", spacingMs: 28_800_000 },
-];
 
 const exchangePromises = new Map();
 
@@ -84,26 +78,6 @@ export function classifyTapeSymbolsForPreflight(symbols, markets, quoteAsset) {
     }
   }
   return { availableSymbols, missingSymbols };
-}
-
-export function inferFundingIntervals(samples) {
-  if (samples.length < 2) {
-    return samples.map((sample) => ({ ...sample, interval: "8h" }));
-  }
-
-  return samples.map((sample, index) => {
-    const nextSample = samples[index + 1];
-    const previousSample = samples[index - 1];
-    const spacingMs = nextSample
-      ? nextSample.timestamp - sample.timestamp
-      : previousSample
-        ? sample.timestamp - previousSample.timestamp
-        : Number.NaN;
-    return {
-      ...sample,
-      interval: fundingIntervalFromSpacing(spacingMs),
-    };
-  });
 }
 
 export function resolveTapeCache(options = {}) {
@@ -345,27 +319,25 @@ export async function loadTape(request, options = {}) {
     throw new TapeDataUnavailableError(dataIssues);
   }
 
-  let fundingRates;
-  if (request.needsFunding) {
-    const fundingEntries = await mapWithConcurrency(
-      request.symbols,
-      seriesConcurrency,
-      async (symbol) => {
-        request.signal?.throwIfAborted();
-        const samples = await loadFundingHistory(
-          exchange,
-          exchangeDefinition,
-          runtimeConfig,
-          symbol,
-          request.fromMs,
-          tapeToMs,
-          request.signal
-        );
-        return [symbol, samples];
-      }
-    );
-    fundingRates = Object.fromEntries(fundingEntries);
-  }
+  const fundingRates = await loadTapeFunding({
+    exchange,
+    exchangeLabel: exchangeDefinition.label,
+    runtimeConfig,
+    symbols: request.symbols,
+    fromMs: request.fromMs,
+    toMs: tapeToMs,
+    required: request.needsFunding === true,
+    concurrency: seriesConcurrency,
+    signal: request.signal,
+    onSymbol: (symbol, loaded) =>
+      onProgress?.({
+        stage: "ohlcv",
+        detail: `${symbol} funding`,
+        fraction:
+          OHLCV_PROGRESS_END +
+          ((1 - OHLCV_PROGRESS_END) * loaded) / (request.symbols.length + 1),
+      }),
+  });
   request.signal?.throwIfAborted();
   onProgress?.({
     stage: "validation",
@@ -380,7 +352,7 @@ export async function loadTape(request, options = {}) {
       baseTimeframe,
       markets,
       series,
-      ...(fundingRates ? { fundingRates } : {}),
+      ...(Object.keys(fundingRates).length > 0 ? { fundingRates } : {}),
       lowLiquiditySymbols: [],
     },
     buffers,
@@ -562,6 +534,7 @@ function tapeMarketFromCcxt(
     amountMax: market.limits?.amount?.max,
     priceMin: market.limits?.price?.min,
     costMin: market.limits?.cost?.min,
+    leverageMax: market.limits?.leverage?.max,
   };
 }
 
@@ -575,79 +548,6 @@ function isLinearSwapMarket(market, quoteAsset) {
       (market.quote === quoteAsset || market.settle === quoteAsset) &&
       market.symbol
   );
-}
-
-async function loadFundingHistory(
-  exchange,
-  exchangeDefinition,
-  runtimeConfig,
-  symbol,
-  fromMs,
-  toMs,
-  signal
-) {
-  signal?.throwIfAborted();
-  const sinceMs = fromMs - TIMEFRAME_MS["8h"];
-  const samples = [];
-  let cursor = sinceMs;
-  while (cursor < toMs) {
-    signal?.throwIfAborted();
-    const page = await abortable(
-      exchange.fetchFundingRateHistory(
-        symbol,
-        cursor,
-        runtimeConfig.fundingPageLimit,
-        { ...runtimeConfig.requestParams }
-      ),
-      signal
-    );
-    signal?.throwIfAborted();
-    if (page.length === 0) {
-      break;
-    }
-    let advanced = false;
-    for (const entry of page) {
-      const timestamp = entry.timestamp;
-      const rate = entry.fundingRate;
-      if (typeof timestamp !== "number" || typeof rate !== "number") {
-        continue;
-      }
-      if (timestamp >= toMs) {
-        continue;
-      }
-      if (
-        samples.length > 0 &&
-        timestamp <= samples[samples.length - 1].timestamp
-      ) {
-        continue;
-      }
-      samples.push({ timestamp, rate });
-      advanced = true;
-    }
-    const lastTimestamp = page[page.length - 1]?.timestamp;
-    if (
-      typeof lastTimestamp !== "number" ||
-      lastTimestamp + 1 <= cursor ||
-      !advanced
-    ) {
-      break;
-    }
-    cursor = lastTimestamp + 1;
-  }
-  if (samples.length === 0) {
-    throw new Error(
-      `${exchangeDefinition.label} 区间内没有 ${symbol} funding 历史数据（DCA funding filter 需要该数据）`
-    );
-  }
-  return inferFundingIntervals(samples);
-}
-
-function fundingIntervalFromSpacing(spacingMs) {
-  const match = FUNDING_INTERVALS.find(
-    (candidate) =>
-      Math.abs(candidate.spacingMs - spacingMs) <= FUNDING_INTERVAL_TOLERANCE_MS
-  );
-  return match?.interval ?? "8h";
 }
 
 function toTapeDataIssues(error, symbol, timeframe) {

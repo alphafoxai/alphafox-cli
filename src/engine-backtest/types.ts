@@ -117,6 +117,8 @@ export interface EngineBacktestScenario {
 }
 
 export interface EngineBacktestMetrics {
+  /** Formulas behind these numbers; absent on older runtimes. */
+  readonly metricsRevision?: number;
   readonly initialEquity: number;
   readonly finalEquity: number;
   readonly netPnl: number;
@@ -132,6 +134,8 @@ export interface EngineBacktestMetrics {
   readonly winRatePct: number;
   readonly feesPaid: number;
   readonly slippagePaid: number;
+  /** Settled funding, negative when paid. Absent when none was settled. */
+  readonly fundingPnl?: number;
   readonly maxLeverage?: number;
   readonly liquidated: boolean;
 }
@@ -349,6 +353,9 @@ export interface PersistedSnapshot {
   readonly executionModel: ExecutionModel;
   readonly positionSideDual: boolean;
   readonly engineVersion: string;
+  readonly metricsRevision?: number;
+  readonly fundingPnl?: number;
+  readonly fundingIncomplete?: true;
 }
 
 export interface CreateRunRequestBody {
@@ -365,6 +372,10 @@ export interface CreateRunRequestBody {
 
 export interface EngineBacktestRunSuccess {
   readonly metrics: EngineBacktestMetrics;
+  /** What the Engine says about this run, for example unsettled funding. */
+  readonly warnings: readonly string[];
+  /** Part of the funding is not in the result. */
+  readonly fundingIncomplete: boolean;
   readonly engineVersion: string;
   readonly experimentId: string;
   readonly runId?: string;

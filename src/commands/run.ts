@@ -46,12 +46,17 @@ import {
   loadTokens,
   probeOsKeychain,
   saveTokens,
+  tokenStorageProblem,
   tokenFingerprint,
 } from "../keychain/store";
 import {
   assertHighRiskConfirmation,
   inferRawApiRisk,
 } from "../safety/confirmation";
+import {
+  describeTradingStart,
+  type TradingStart,
+} from "../safety/starts-trading";
 import {
   CLI_CONTRACT_VERSION,
   CLI_NAME,
@@ -75,10 +80,8 @@ import {
   parseInstallArgs,
   runInstallWizard,
 } from "../install/wizard";
-import {
-  isRequestBodyError,
-  parseRequestBodyFlags,
-} from "./request-body";
+import { parseCommandFlags, UsageError } from "./flags";
+import { isRequestBodyError, loadRequestBody } from "./request-body";
 
 export interface GlobalFlags {
   profile?: string;
@@ -89,6 +92,8 @@ export interface GlobalFlags {
   unsafeCustomEndpoint?: string;
   jq?: string;
 }
+
+const OUTPUT_FORMATS = ["json", "jsonl", "text"] as const;
 
 export function parseGlobalFlags(argv: string[]): {
   flags: GlobalFlags;
@@ -102,35 +107,73 @@ export function parseGlobalFlags(argv: string[]): {
   };
   const rest: string[] = [];
   for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i]!;
-    if (a === "--profile" || a === "-p") {
-      flags.profile = argv[++i];
-    } else if (a.startsWith("--profile=")) {
-      flags.profile = a.slice("--profile=".length);
-    } else if (a === "--format") {
-      flags.format = argv[++i] as GlobalFlags["format"];
-    } else if (a.startsWith("--format=")) {
-      flags.format = a.slice("--format=".length) as GlobalFlags["format"];
-    } else if (a === "--yes" || a === "-y") {
-      flags.yes = true;
-    } else if (a === "--dry-run") {
-      flags.dryRun = true;
-    } else if (a === "--no-input") {
-      flags.noInput = true;
-    } else if (a === "--unsafe-custom-endpoint") {
-      flags.unsafeCustomEndpoint = argv[++i];
-    } else if (a.startsWith("--unsafe-custom-endpoint=")) {
-      flags.unsafeCustomEndpoint = a.slice("--unsafe-custom-endpoint=".length);
-    } else if (a === "--jq") {
-      flags.jq = argv[++i];
-    } else if (a.startsWith("--jq=")) {
-      flags.jq = a.slice("--jq=".length);
-    } else {
-      rest.push(a);
+    const arg = argv[i]!;
+    const equals = arg.startsWith("--") ? arg.indexOf("=") : -1;
+    const name = equals < 0 ? arg : arg.slice(0, equals);
+    const inline = equals < 0 ? undefined : arg.slice(equals + 1);
+    const value = (): string => {
+      const next = inline ?? argv[++i];
+      if (!next || (inline === undefined && next.startsWith("--"))) {
+        throw new UsageError("missing_flag_value", `Missing value for ${name}`);
+      }
+      return next;
+    };
+    const enabled = (): boolean => {
+      if (inline === undefined || inline === "true") return true;
+      if (inline === "false") return false;
+      throw new UsageError("invalid_flag_value", `${name} is true or false`);
+    };
+    switch (name) {
+      case "--profile":
+      case "-p":
+        flags.profile = value();
+        break;
+      case "--format": {
+        const format = value() as GlobalFlags["format"];
+        if (!OUTPUT_FORMATS.includes(format)) {
+          throw new UsageError(
+            "invalid_format",
+            `Unknown --format ${format}`,
+            `Use ${OUTPUT_FORMATS.join("|")}`
+          );
+        }
+        flags.format = format;
+        break;
+      }
+      case "--yes":
+      case "-y":
+        flags.yes = enabled();
+        break;
+      case "--dry-run":
+        flags.dryRun = enabled();
+        break;
+      case "--no-input":
+        flags.noInput = enabled();
+        break;
+      case "--unsafe-custom-endpoint":
+        flags.unsafeCustomEndpoint = value();
+        break;
+      case "--jq":
+        flags.jq = value();
+        break;
+      default:
+        rest.push(arg);
     }
   }
   return { flags, rest };
 }
+
+/** Commands that print the general help for `--help`. */
+const GENERAL_HELP_COMMANDS: ReadonlySet<string> = new Set([
+  "version",
+  "doctor",
+  "whoami",
+  "auth",
+  "profile",
+  "schema",
+  "api",
+  "catalog",
+]);
 
 export async function runCli(
   argv: string[],
@@ -145,10 +188,23 @@ export async function runCli(
       hint: "Automation tokens are not supported in v1. Do not copy refresh tokens into CI.",
     });
   }
-  const { flags, rest } = parseGlobalFlags(argv);
+  let parsed: ReturnType<typeof parseGlobalFlags>;
+  try {
+    parsed = parseGlobalFlags(argv);
+  } catch (err) {
+    writeThrownError(err);
+  }
+  const { flags, rest } = parsed;
   const [cmd, ...args] = rest;
 
-  if (!cmd || cmd === "help" || cmd === "--help" || cmd === "-h") {
+  if (
+    !cmd ||
+    cmd === "help" ||
+    cmd === "--help" ||
+    cmd === "-h" ||
+    (GENERAL_HELP_COMMANDS.has(cmd) &&
+      args.some((arg) => arg === "--help" || arg === "-h"))
+  ) {
     writeSuccess(
       {
         name: CLI_NAME,
@@ -198,6 +254,7 @@ export async function runCli(
     }
     switch (cmd) {
       case "version":
+        parseCommandFlags(args, {});
         return cmdVersion(flags);
       case "install":
         return await cmdInstall(args, flags, env);
@@ -208,8 +265,10 @@ export async function runCli(
       case "cache":
         return await cmdCache(args, flags, env);
       case "doctor":
+        parseCommandFlags(args, {});
         return cmdDoctor(flags, env);
       case "whoami":
+        parseCommandFlags(args, {});
         return await cmdWhoami(flags, env);
       case "auth":
         return await cmdAuth(args, flags, env);
@@ -220,6 +279,7 @@ export async function runCli(
       case "api":
         return await cmdApi(args, flags, env);
       case "catalog":
+        parseCommandFlags(args, {});
         return cmdCatalog(flags);
       case "engine-backtest": {
         const sub = args[0];
@@ -251,26 +311,44 @@ export async function runCli(
         return await cmdTyped(cmd, args, flags, env);
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const status =
-      err && typeof err === "object" && "status" in err
-        ? Number((err as { status: unknown }).status)
-        : undefined;
-    const type =
-      err && typeof err === "object" && "type" in err
-        ? String((err as { type: unknown }).type)
-        : "runtime";
-    writeError(
-      {
-        type,
-        message,
-        status,
-        subtype:
-          err && typeof err === "object" && "subtype" in err
-            ? String((err as { subtype: unknown }).subtype)
-            : undefined,
-      },
-      { exitCode: status === 401 || status === 403 ? 77 : 1 }
+    writeThrownError(err);
+  }
+}
+
+function writeThrownError(err: unknown): never {
+  const fields = (
+    err && typeof err === "object" ? err : {}
+  ) as Record<string, unknown>;
+  const text = (key: string): string | undefined =>
+    typeof fields[key] === "string" ? (fields[key] as string) : undefined;
+  const status =
+    fields.status === undefined ? undefined : Number(fields.status);
+  const type = text("type") ?? "runtime";
+  writeError(
+    {
+      type,
+      message: err instanceof Error ? err.message : String(err),
+      status,
+      subtype: text("subtype"),
+      hint: text("hint"),
+    },
+    {
+      exitCode:
+        status === 401 || status === 403
+          ? 77
+          : type === "usage"
+            ? undefined
+            : 1,
+    }
+  );
+}
+
+/** These commands change something and have no preview. */
+function refuseDryRun(flags: GlobalFlags, command: string): void {
+  if (flags.dryRun) {
+    throw new UsageError(
+      "dry_run_unsupported",
+      `${command} has no --dry-run; nothing was changed.`
     );
   }
 }
@@ -365,9 +443,8 @@ function cmdDoctor(flags: GlobalFlags, env: NodeJS.ProcessEnv): number {
   const profile = resolveProfile(flags.profile, env, {
     unsafeCustomEndpoint: flags.unsafeCustomEndpoint,
   });
-  // Avoid macOS `security` stderr noise when no item exists; file keychain is fine for doctor.
-  const doctorEnv = { ...env, ALPHAFOX_FORCE_FILE_KEYCHAIN: env.ALPHAFOX_FORCE_FILE_KEYCHAIN ?? "1" };
-  const tokens = loadTokens(profile.name, doctorEnv);
+  const tokens = loadTokens(profile.name, env);
+  const storageProblem = tokens ? null : tokenStorageProblem(profile.name, env);
   const probe = probeOsKeychain(env);
   const checks = [
     {
@@ -392,10 +469,10 @@ function cmdDoctor(flags: GlobalFlags, env: NodeJS.ProcessEnv): number {
     },
     {
       name: "keychain",
-      ok: true,
+      ok: !storageProblem,
       detail: tokens
         ? `token present (fp=${tokenFingerprint(tokens.accessToken)})`
-        : "no tokens stored",
+        : (storageProblem ?? "no tokens stored; run alphafox auth login"),
     },
     {
       name: "osKeychain",
@@ -471,7 +548,9 @@ async function cmdAuth(
   });
 
   if (sub === "status") {
-    const verify = args.includes("--verify");
+    const verify = parseCommandFlags(args.slice(1), {
+      switches: ["--verify"],
+    }).switches.has("--verify");
     let tokens = loadTokens(profile.name, env);
     if (!tokens) {
       writeSuccess(
@@ -554,6 +633,8 @@ async function cmdAuth(
   }
 
   if (sub === "logout") {
+    parseCommandFlags(args.slice(1), {});
+    refuseDryRun(flags, "auth logout");
     const tokens = loadTokens(profile.name, env);
     let remoteRevoke: "ok" | "failed" | "skipped" = "skipped";
     if (tokens?.refreshToken) {
@@ -611,21 +692,19 @@ async function cmdAuthLogin(
   env: NodeJS.ProcessEnv,
   profile: ReturnType<typeof resolveProfile>
 ): Promise<number> {
-  const noWait = args.includes("--no-wait");
-  const deviceCodeIdx = args.indexOf("--device-code");
-  const deviceCode =
-    deviceCodeIdx >= 0 ? args[deviceCodeIdx + 1] : undefined;
-  const browser = args.includes("--browser");
-  const codeIdx = args.indexOf("--code");
-  const authCode = codeIdx >= 0 ? args[codeIdx + 1] : undefined;
-  const verifierIdx = args.indexOf("--code-verifier");
-  const codeVerifierArg =
-    verifierIdx >= 0 ? args[verifierIdx + 1] : undefined;
-  const redirectIdx = args.indexOf("--redirect-uri");
+  const parsed = parseCommandFlags(args, {
+    switches: ["--no-wait", "--browser", "--pkce"],
+    values: ["--device-code", "--code", "--code-verifier", "--redirect-uri"],
+  });
+  refuseDryRun(flags, "auth login");
+  const noWait = parsed.switches.has("--no-wait");
+  const deviceCode = parsed.values.get("--device-code");
+  const browser =
+    parsed.switches.has("--browser") || parsed.switches.has("--pkce");
+  const authCode = parsed.values.get("--code");
+  const codeVerifierArg = parsed.values.get("--code-verifier");
   const redirectUriArg =
-    redirectIdx >= 0
-      ? args[redirectIdx + 1]
-      : "http://127.0.0.1:8742/callback";
+    parsed.values.get("--redirect-uri") ?? "http://127.0.0.1:8742/callback";
 
   // Complete Authorization Code + PKCE exchange
   if (authCode) {
@@ -858,7 +937,7 @@ async function cmdAuthLogin(
   }
 
   // Browser Authorization Code + PKCE with loopback callback (RFC 8252).
-  if (browser || args.includes("--pkce")) {
+  if (browser) {
     const result = await runBrowserPkceLogin({
       profile,
       env,
@@ -903,7 +982,9 @@ function cmdProfile(
   flags: GlobalFlags,
   env: NodeJS.ProcessEnv
 ): number {
-  const sub = args[0] ?? "list";
+  const [sub = "list", name] = parseCommandFlags(args, {
+    positionals: args[0] === "use" ? 2 : 1,
+  }).positionals;
   if (sub === "list") {
     const file = loadConfigFile(env);
     writeSuccess(
@@ -918,15 +999,15 @@ function cmdProfile(
     return 0;
   }
   if (sub === "use") {
-    const name = args[1] as ProfileName;
     if (!name || !["production", "staging", "local"].includes(name)) {
       writeError({
         type: "usage",
         message: "Usage: alphafox profile use production|staging|local",
       });
     }
+    refuseDryRun(flags, "profile use");
     const file = loadConfigFile(env);
-    saveConfigFile({ ...file, activeProfile: name }, env);
+    saveConfigFile({ ...file, activeProfile: name as ProfileName }, env);
     writeSuccess({ activeProfile: name }, { format: flags.format, jq: flags.jq });
     return 0;
   }
@@ -934,7 +1015,7 @@ function cmdProfile(
 }
 
 function cmdSchema(args: string[], flags: GlobalFlags): number {
-  const operationId = args[0];
+  const operationId = parseCommandFlags(args, { positionals: 1 }).positionals[0];
   if (!operationId) {
     writeSuccess(
       {
@@ -978,8 +1059,12 @@ async function cmdApi(
   flags: GlobalFlags,
   env: NodeJS.ProcessEnv
 ): Promise<number> {
-  const method = args[0]?.toUpperCase();
-  const path = args[1];
+  const parsed = parseCommandFlags(args, {
+    positionals: 2,
+    values: ["--body", "--config"],
+  });
+  const method = parsed.positionals[0]?.toUpperCase();
+  const path = parsed.positionals[1];
   if (!method || !path) {
     writeError({
       type: "usage",
@@ -998,20 +1083,7 @@ async function cmdApi(
     );
   }
 
-  let body: unknown;
-  try {
-    body = parseRequestBodyFlags(args).body;
-  } catch (err) {
-    if (isRequestBodyError(err)) {
-      writeError({
-        type: err.type,
-        subtype: err.subtype,
-        message: err.message,
-        hint: err.hint,
-      });
-    }
-    throw err;
-  }
+  let body = readRequestBody(parsed.values);
 
   const profile = resolveProfile(flags.profile, env, {
     unsafeCustomEndpoint: flags.unsafeCustomEndpoint,
@@ -1031,16 +1103,8 @@ async function cmdApi(
   }
   body = validated.body;
   const risk = inferRawApiRisk(method, catalogHit?.risk);
-  const gate = assertHighRiskConfirmation({
-    risk,
-    yes: flags.yes,
-    dryRun: flags.dryRun,
-    action: `api ${method} ${path}`,
-  });
-  if (!gate.allowed && gate.error) {
-    process.stderr.write(`${JSON.stringify(errorEnvelope(gate.error))}\n`);
-    return 10;
-  }
+  const start = describeTradingStart(catalogHit?.operationId, body);
+  if (!confirmed(risk, `api ${method} ${path}`, start, flags)) return 10;
 
   if (flags.dryRun) {
     writeSuccess(
@@ -1051,6 +1115,7 @@ async function cmdApi(
         profile: profile.name,
         risk,
         operationId: catalogHit?.operationId,
+        ...start,
         body,
       },
       { format: flags.format, jq: flags.jq }
@@ -1080,8 +1145,51 @@ async function cmdApi(
       { requestId: res.requestId, exitCode: res.status === 401 ? 77 : 1 }
     );
   }
-  writeSuccess(res.json, { requestId: res.requestId, format: flags.format, jq: flags.jq });
+  writeSuccess(res.json, {
+    requestId: res.requestId,
+    format: flags.format,
+    jq: flags.jq,
+    meta: start ? { ...start } : undefined,
+  });
   return 0;
+}
+
+function readRequestBody(values: ReadonlyMap<string, string>): unknown {
+  try {
+    return loadRequestBody({
+      body: values.get("--body"),
+      config: values.get("--config"),
+    });
+  } catch (err) {
+    if (isRequestBodyError(err)) {
+      writeError({
+        type: err.type,
+        subtype: err.subtype,
+        message: err.message,
+        hint: err.hint,
+      });
+    }
+    throw err;
+  }
+}
+
+/** False when `--yes` is missing; the reason is then on stderr. */
+function confirmed(
+  risk: string,
+  action: string,
+  start: TradingStart | null,
+  flags: GlobalFlags
+): boolean {
+  const gate = assertHighRiskConfirmation({
+    risk,
+    yes: flags.yes,
+    dryRun: flags.dryRun,
+    action,
+  });
+  if (gate.allowed || !gate.error) return true;
+  const error = start ? { ...gate.error, details: start } : gate.error;
+  process.stderr.write(`${JSON.stringify(errorEnvelope(error))}\n`);
+  return false;
 }
 
 async function cmdTyped(
@@ -1151,67 +1259,41 @@ async function invokeOperation(
       status: 404,
     });
   }
-  const gate = assertHighRiskConfirmation({
-    risk: op.risk,
-    yes: flags.yes,
-    dryRun: flags.dryRun,
-    action: operationId,
-  });
-  if (!gate.allowed && gate.error) {
-    process.stderr.write(`${JSON.stringify(errorEnvelope(gate.error))}\n`);
-    return 10;
-  }
-
-  const params: Record<string, string> = {};
-  const extra: Record<string, string> = {};
-  const pathParamNames = new Set(
+  const isRead = op.method === "GET" || op.method === "HEAD";
+  const pathParamNames =
     getOperationSchemaDocument(operationId)?.request.pathParamNames ??
-      extractPathParamNames(op.path)
+    extractPathParamNames(op.path);
+  const parsed = parseCommandFlags(args, {
+    values: [
+      ...pathParamNames.map((name) => `--${name}`),
+      ...(isRead ? [] : ["--body", "--config"]),
+    ],
+    // The catalog does not list query parameters, so a read passes them on.
+    openQuery: isRead,
+  });
+  let path = resolveOperationPath(
+    op.path,
+    Object.fromEntries(
+      pathParamNames.map((name) => [name, parsed.values.get(`--${name}`) ?? ""])
+    )
   );
-  for (let i = 0; i < args.length; i += 1) {
-    const a = args[i]!;
-    if (a.startsWith("--") && a !== "--body" && a !== "--config") {
-      const key = a.slice(2);
-      const value = args[++i] ?? "";
-      if (pathParamNames.has(key)) {
-        params[key] = value;
-      } else {
-        extra[key] = value;
-      }
-    }
-  }
-  let body: unknown;
-  try {
-    body = parseRequestBodyFlags(args).body;
-  } catch (err) {
-    if (isRequestBodyError(err)) {
-      writeError({
-        type: err.type,
-        subtype: err.subtype,
-        message: err.message,
-        hint: err.hint,
-      });
-    }
-    throw err;
+  if (parsed.query.length > 0) {
+    path = `${path}?${new URLSearchParams(
+      parsed.query.map(([name, value]) => [name, value])
+    ).toString()}`;
   }
   const validated = validateCatalogWriteBody({
     method: op.method,
     operationId,
-    body,
+    body: readRequestBody(parsed.values),
   });
   if (!validated.ok) {
     writeError(validated.error);
   }
-  body = validated.body;
+  const body = validated.body;
+  const start = describeTradingStart(operationId, body);
+  if (!confirmed(op.risk, operationId, start, flags)) return 10;
 
-  let path = resolveOperationPath(op.path, params);
-  if (
-    (op.method === "GET" || op.method === "HEAD") &&
-    Object.keys(extra).length > 0
-  ) {
-    const query = new URLSearchParams(extra).toString();
-    path = `${path}?${query}`;
-  }
   const profile = resolveProfile(flags.profile, env, {
     unsafeCustomEndpoint: flags.unsafeCustomEndpoint,
   });
@@ -1225,7 +1307,8 @@ async function invokeOperation(
         path,
         risk: op.risk,
         profile: profile.name,
-        body: op.method === "GET" || op.method === "HEAD" ? undefined : body,
+        ...start,
+        body: isRead ? undefined : body,
       },
       { format: flags.format, jq: flags.jq }
     );
@@ -1236,7 +1319,7 @@ async function invokeOperation(
     {
       method: op.method,
       path,
-      body: op.method === "GET" ? undefined : body ?? {},
+      body: isRead ? undefined : body ?? {},
       profile,
       idempotencyKey:
         op.method === "POST" ? randomUUID() : undefined,
@@ -1256,8 +1339,9 @@ async function invokeOperation(
   }
   writeSuccess(res.json, {
     requestId: res.requestId,
-    format: flags.format, jq: flags.jq,
-    meta: { operationId },
+    format: flags.format,
+    jq: flags.jq,
+    meta: { operationId, ...start },
   });
   return 0;
 }
@@ -1305,6 +1389,7 @@ function extractErrorMessage(json: unknown, fallback: string): string {
   if (json && typeof json === "object") {
     const o = json as Record<string, unknown>;
     if (typeof o.message === "string") return o.message;
+    if (typeof o.detail === "string") return o.detail;
     if (typeof o.error === "string") return o.error;
     if (o.error && typeof o.error === "object") {
       const e = o.error as Record<string, unknown>;
